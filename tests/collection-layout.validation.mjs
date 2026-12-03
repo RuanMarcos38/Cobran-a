@@ -15,6 +15,8 @@ try {
   const base = { creditor_id: creditor.id, debtor_id: debtor.id, current_amount: 100 };
   const open = { ...base, id: 'open', external_ref: 'QA-01', app_status: 'Novo' };
   const formalized = { ...base, id: 'formalized', external_ref: 'QA-02', app_status: 'Acordo formalizado' };
+  const second = { ...formalized, id: 'formalized-2', external_ref: 'QA-03' };
+  const payments = [];
   await page.route('**/config', route => route.fulfill({ json: { url: 'http://127.0.0.1:8765', key: 'fixture' } }));
   await page.route('**/rest/v1/rpc/**', route => {
     if (route.request().url().endsWith('/cobranca_agreement_statement')) return route.fulfill({ json: {
@@ -22,7 +24,8 @@ try {
       detail: { creditor, debtor }, simulation: { reference: 'AC-QA', total: 100, schedule: [] },
     } });
     const { action, payload } = route.request().postDataJSON();
-    if (action === 'processes' && payload?.filters?.status === 'Acordo formalizado') return route.fulfill({ json: { rows: [formalized], count: 1 } });
+    if (action === 'processes' && payload?.filters?.status === 'Acordo formalizado') return route.fulfill({ json: { rows: [formalized, second], count: 2 } });
+    if (action === 'payment') payments.push(payload);
     const fixtures = {
       profile, lookups: { debtors: [debtor], creditors: [creditor] },
       processes: { rows: [open, formalized], count: 2 },
@@ -40,7 +43,25 @@ try {
     });
     await page.getByRole('button', { name: 'Acordos gerados', exact: true }).click();
     await page.getByRole('heading', { name: 'Títulos vinculados a acordos' }).waitFor();
-    await page.getByRole('button', { name: 'Ver acordo', exact: true }).click();
+    const group = page.locator('.collection-agreement-panel');
+    assert.equal(await group.count(), 1);
+    await group.locator('summary').click();
+    const title = page.getByRole('row').filter({ hasText: 'QA-02' });
+    await title.getByRole('button', { name: 'Dar baixa', exact: true }).click();
+    const payment = page.getByRole('dialog', { name: 'Dar baixa no pagamento' });
+    await payment.getByText('Título QA-02', { exact: true }).waitFor();
+    const previousPayments = payments.length;
+    await payment.getByLabel('Valor recebido').fill('10.50');
+    await payment.getByLabel('Referência única da transação').fill('QA-' + width);
+    await payment.getByLabel('Data do recebimento').fill('2026-12-01');
+    await payment.getByLabel('Descrição / comprovação').fill('Comprovante simulado');
+    await payment.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await payment.waitFor({ state: 'hidden' });
+    assert.equal(payments.length, previousPayments + 1);
+    assert.equal(payments.at(-1).id, 'formalized');
+    assert.equal(Number(payments.at(-1).amount), 10.5);
+    await group.locator('summary').click();
+    await title.getByRole('button', { name: 'Ver acordo', exact: true }).click();
     await page.getByRole('heading', { name: 'Demonstrativo do acordo gravado' }).waitFor();
     await page.getByRole('button', { name: 'Cancelar' }).click();
     await page.goto('http://127.0.0.1:8765/?title=' + width + '#/Processo/Cobran%C3%A7a');
