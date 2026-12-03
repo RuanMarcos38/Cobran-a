@@ -969,3 +969,52 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
 @media print {
  .app-main:has(.collection-ledger)>.page-heading {display:block}
 }
+
+/* Distribui os atalhos no espaço disponível da faixa de módulos. */
+@media screen and (min-width:769px){
+ body #app>.sidebar .sidebar-sections:not([hidden]),
+ body:has(.collection-ledger) #app>.sidebar .sidebar-sections:not([hidden]){
+  min-height:0;
+  padding:5px 10px 4px;
+  flex-wrap:wrap;
+  gap:5px 0;
+  overflow:visible;
+ }
+ #app>.sidebar .ribbon-command-group{
+  flex:1 1 auto;
+  min-width:0;
+  max-width:100%;
+  gap:3px;
+  padding:0 7px;
+ }
+ body #app>.sidebar .ribbon-command-links,
+ body:has(.collection-ledger) #app>.sidebar .ribbon-command-links{
+  display:flex;
+  flex:1;
+  flex-wrap:wrap;
+  align-items:stretch;
+  gap:4px;
+ }
+ body #app>.sidebar .nav a[data-section],
+ body:has(.collection-ledger) #app>.sidebar .nav a[data-section]{
+  flex:1 1 auto;
+  justify-content:center;
+  align-items:center;
+  gap:5px;
+  min-width:0;
+  min-height:32px;
+  padding:4px 8px;
+ }
+ #app>.sidebar .nav a[data-section].ribbon-featured{
+  display:flex;
+  max-width:none;
+  text-align:start;
+ }
+ body #app>.sidebar .nav a[data-section].ribbon-featured .icon,
+ body:has(.collection-ledger) #app>.sidebar .nav a[data-section].ribbon-featured .icon{
+  flex:none;
+  width:19px;
+  height:19px;
+ }
+ #app>.sidebar .ribbon-group-label{line-height:1.25}
+}
