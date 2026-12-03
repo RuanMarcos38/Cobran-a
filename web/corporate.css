@@ -302,3 +302,16 @@ html :is(.app-main,.login,dialog) button.primary:hover:not(:disabled){background
  .collection-workspace .collection-list-tools,.collection-workspace .collection-selection{align-items:flex-start}
  .collection-workspace [data-selection-count]{flex-basis:100%}
 }
+
+/* Cadastro corporativo do credor */
+dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
+.creditor-workspace{grid-column:1/-1;min-width:0}
+.creditor-workspace .creditor-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.creditor-form-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.creditor-form-panel[hidden]{display:none}
+.creditor-form-panel>label{display:grid;gap:4px}
+.creditor-form-panel :is(input,select){width:100%;min-width:0}
+.creditor-form-panel :is(fieldset,p){grid-column:1/-1}
+.creditor-form-panel fieldset{border:1px solid var(--line);border-radius:8px;padding:12px}
+.creditor-form-panel fieldset legend{padding:0 6px;font-weight:650}
+.creditor-form-panel p{margin:0;color:var(--subtle);line-height:1.5}
