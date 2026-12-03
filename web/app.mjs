@@ -5,7 +5,7 @@ import {installDatePickers} from './date-picker.mjs';
 import {navigationGroups,navigationLocation,routeHash,parseRoute,ribbonGroups} from './navigation.mjs';
 import {openNegotiation,openJointNegotiation} from './negotiation.mjs';
 import {renderAttendance} from './attendance.mjs';
-import {renderCompanyBank} from './company-bank.mjs?v=20261203-fluxos';
+import {renderCompanyBank} from './company-bank.mjs?v=20261203-estacao';
 import {companyForm,companyAutocomplete,consumeCompanyDraft,validateCreditorCharges,bindCreditorForm} from './company.mjs';
 import {installPasswordControls} from './passwords.mjs';
 import {installWindowControls} from './window-controls.mjs';
@@ -17,7 +17,7 @@ import {openDocumentImport} from './document-import.mjs';
 import {applyTheme} from './theme.mjs';
 import * as api from './api.mjs';
 import {renderSector} from './crm.mjs';
-import {renderFinance,financeSections} from './finance.mjs?v=20261203-fluxos';
+import {renderFinance,financeSections} from './finance.mjs?v=20261203-estacao';
 import {brl,csv,installments,parseCsv} from './money.mjs';
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -318,8 +318,9 @@ function renderAgreementRegister(rows,status){
  </details>`).join('');
  $('#content').innerHTML=`<section class="panel collection-directory agreement-workbench">
   <aside class="agreement-shortcuts" aria-label="Atalhos de cobrança">
-   <h2>Atalhos</h2>
+   <h2>Ações de cobrança</h2><label class="workbench-search"><span>Buscar ação</span><input id="agreement-action-search" type="search" placeholder="Buscar ação"></label><div class="agreement-action-grid">
    ${[['Processo','Cobrança','Cobranças e acordos','file'],['Processo','Agenda da cobrança','Agenda de cobrança','calendar'],['Processo','WhatsApp da cobrança','WhatsApp','messages'],['Atendimento','Central de atendimento','E-mail de atendimento','mail']].filter(([module,section])=>visibleSections(module).includes(section)).map(([module,section,label,symbol])=>`<a href="${routeHash(module,section)}">${ribbonIcon({symbol})}<span>${esc(label)}</span></a>`).join('')}
+   </div><p id="agreement-action-empty" hidden>Nenhuma ação encontrada.</p>
   </aside>
   <div class="agreement-flow">
   <h2>Acompanhamento de acordos</h2>
@@ -340,6 +341,13 @@ function renderAgreementRegister(rows,status){
   </section>
   </div>
  </section>`;
+ const actionSearch=$('#agreement-action-search');
+ const shortcuts=[...document.querySelectorAll('.agreement-action-grid a')];
+ actionSearch.oninput=()=>{
+  const query=actionSearch.value.trim().toLocaleLowerCase('pt-BR');
+  for(const shortcut of shortcuts)shortcut.hidden=!shortcut.textContent.toLocaleLowerCase('pt-BR').includes(query);
+  $('#agreement-action-empty').hidden=shortcuts.some(shortcut=>!shortcut.hidden);
+ };
  $('#agreement-register-filters').onsubmit=event=>{
   event.preventDefault();
   state.filters=Object.fromEntries(new FormData(event.currentTarget));

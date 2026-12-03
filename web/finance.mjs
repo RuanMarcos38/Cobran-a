@@ -1,4 +1,4 @@
-import {renderCompanyBank} from './company-bank.mjs?v=20261203-fluxos';
+import {renderCompanyBank} from './company-bank.mjs?v=20261203-estacao';
 import {renderSector} from './crm.mjs';
 import {brl,parseCsv} from './money.mjs';
 export const financeSections=['Contas a pagar','Contas a receber','Faturamento','Crédito','Conciliação bancária','Histórico dos clientes','Integrações ERP','Integração bancária / Boletos'];

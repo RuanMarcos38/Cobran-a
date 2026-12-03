@@ -763,3 +763,81 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
  .agreement-step .report-tools > label {flex:1 1 135px}
  .agreement-step .report-tools :is(input,select) {width:100%}
 }
+
+/* Identidade visual da estação de cobrança R&R. */
+@media screen {
+ :root {
+  --rr-header:#12304a;
+  --rr-header-control:#1d405b;
+  --rr-accent:#087768;
+  --rr-dot:#c4d3d9;
+ }
+ html[data-theme=dark] {
+  --rr-header:#0b1d2e;
+  --rr-header-control:#16334a;
+  --rr-accent:#75d7c3;
+  --rr-dot:#374e59;
+ }
+ #app>.app-account-bar {
+  background:var(--rr-header);
+  border-color:var(--rr-header);
+  color:#fff;
+  min-height:52px;
+ }
+ .app-account-bar .app-account-brand strong span {color:#8fe4bd}
+ .app-account-bar .app-account-actions>button {
+  background:var(--rr-header-control);
+  border-color:#3d5f77;
+  color:#fff;
+ }
+ .app-account-bar .app-account-actions>button:hover {background:#305775}
+ .app-account-bar .user-summary {border-color:#53758d}
+ .app-account-bar .user-summary :is(small,strong) {color:#e2edf5}
+ #app>.app-main>.topbar .app-quick-search {max-width:720px}
+ #app>.app-main>.topbar .app-quick-search #global-search {border-start-start-radius:7px;border-end-start-radius:7px}
+ #app>.app-main>.topbar .app-quick-search button {border-start-end-radius:7px;border-end-end-radius:7px}
+ .app-main>.page-heading h1 {font-size:clamp(22px, 2.3vw, 31px)}
+ .app-main #content .metrics {gap:14px}
+ .app-main #content .metrics>.metric {
+  border-inline-start:3px solid var(--rr-accent);
+  border-radius:8px;
+  padding:14px;
+  min-height:92px;
+ }
+ .app-main .metric strong {letter-spacing:-.02em}
+ .app-main #content :is(.table-wrap th,.report-tools) {background:var(--work-header)}
+ .app-main #content .table-wrap th {white-space:normal}
+ .app-main #content form.report-tools {gap:10px;padding:12px}
+ #content .agreement-workbench {grid-template-columns:minmax(180px, 232px) minmax(0,1fr)}
+ .agreement-shortcuts {gap:12px;align-self:start}
+ .workbench-search {display:grid;gap:4px;min-width:0}
+ .workbench-search span {font-weight:650;font-size:12px}
+ .workbench-search input {width:100%;min-width:0;min-height:36px}
+ .agreement-action-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+ .agreement-action-grid a {flex-direction:column;justify-content:center;text-align:center;min-height:70px}
+ .agreement-action-grid a[hidden],.bank-workbench tr[hidden] {display:none}
+ .agreement-flow {
+  padding:clamp(12px, 3vw, 34px);
+  background-image:radial-gradient(var(--rr-dot) 1px,transparent 1px);
+  background-size:15px 15px;
+ }
+ .agreement-flow>h2 {justify-self:start;background:var(--work-row);padding:3px 6px;font-size:21px}
+ .agreement-step {border-inline-start:3px solid var(--rr-accent)}
+ .agreement-step+.agreement-step::before {inset-inline-start:23px;border-color:var(--rr-accent)}
+ .bank-workbench .bank-workbench-heading {background:var(--rr-header);color:#fff}
+ .bank-workbench .bank-workbench-heading .toolbar {background:transparent}
+ .bank-workbench .bank-workbench-block h3 {background:var(--work-bar);border-bottom:1px solid var(--work-rule)}
+ .bank-filters {display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end}
+ .bank-filters .workbench-search {flex:0 1 330px}
+ #bank-search-count {margin:0 0 7px;color:var(--subtle)}
+}
+@media screen and (min-width:769px) {
+ #app>.sidebar {background:#e5edf1}
+ #app>.sidebar .nav-group-toggle[aria-expanded=true] {box-shadow:inset 0 -3px var(--rr-accent)}
+ #app>.sidebar .sidebar-sections:not([hidden]) {min-height:90px}
+}
+@media screen and (max-width:760px) {
+ #content .agreement-workbench {grid-template-columns:minmax(0,1fr)}
+ .agreement-shortcuts .workbench-search {width:100%}
+ .agreement-action-grid a {min-height:60px}
+}
