@@ -32,3 +32,21 @@ export function navigationGroups(allowed){return navigation.map(g=>({...g,items:
 export function navigationLocation(module,section){for(const g of navigation)for(const i of g.items)if([[i.module,i.section],...i.aliases].some(([m,s])=>m===module&&s===section))return {group:g.label,label:i.label};return {group:module,label:section};}
 export const routeHash=(module,section)=>'#/'+encodeURIComponent(module)+'/'+encodeURIComponent(section);
 export function parseRoute(hash){try{const p=hash.replace(/^#\//,'').split('/');return hash.startsWith('#/')&&p.length===2?{module:decodeURIComponent(p[0]),section:decodeURIComponent(p[1])}:null;}catch{return null;}}
+
+const ribbonCategories={
+ 'Cobranças':[['Operação',['Cobrança','Acordos gerados']],['Atendimento',['Agenda da cobrança','WhatsApp da cobrança','Central de atendimento']]],
+ 'Carteiras':[['Carteira',['Carteiras de credores','Acompanhamento do credor','Distribuição automática']],['Títulos',['Títulos Cadastrados','Títulos Captados','Processos do Cliente — Totais']]],
+ 'Cadastros':[['Pessoas',['Credores / Clientes','Devedores']],['Empresa e administração',['Minha empresa','Cadastros auxiliares','Usuários']]],
+ 'Financeiro':[['Recebimentos e repasses',['Financeiro','Histórico dos clientes','Comissões comerciais']],['Contas e faturamento',['Despesas','Contas a pagar','Contas a receber','Faturamento','Crédito']],['Controle financeiro',['Conciliação bancária','Precificação e Honorários','Simulador financeiro','Fechamento mensal']]],
+ 'Comercial':[['Prospecção',['Prospecção','Agendamentos']],['Canais',['Atendimento','E-mail comercial','E-mail de Clientes','Clientes Inativos']]],
+ 'Painéis e relatórios':[['Indicadores',['Dashboard Geral','Painel gerencial','Análise Gerencial']],['Operação',['Resultado da Cobrança','Histórico do Processo']]]
+};
+export function ribbonGroups(group){
+ const definitions=ribbonCategories[group.label]||[];
+ const groups=definitions.map(([label,sections])=>({
+  label,items:group.items.filter(item=>sections.includes(item.section)||(item.aliases||[]).some(([,section])=>sections.includes(section)))
+ }));
+ const placed=new Set(groups.flatMap(entry=>entry.items));
+ groups.push({label:group.label,items:group.items.filter(item=>!placed.has(item))});
+ return groups.filter(entry=>entry.items.length);
+}
