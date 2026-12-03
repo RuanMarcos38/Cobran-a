@@ -98,14 +98,21 @@ function metricIcon(name){
 function portfolioChart(months){
  const rows=months.slice(-6);
  if(!rows.length)return '<section class="panel corporate-dashboard-panel"><h3>Evolução da carteira</h3><p>Nenhum título no recorte selecionado.</p></section>';
- const max=Math.max(1,...rows.map(row=>row.titles));
- const points=rows.map((row,index)=>[rows.length===1?300:35+index*530/(rows.length-1),125-row.titles*95/max]);
- const line=points.map(point=>point.join(',')).join(' ');
+ const step=Math.max(1,Math.ceil(Math.max(...rows.map(row=>row.titles))/4));
+ const ceiling=step*4;
+ const lane=500/rows.length;
+ const barWidth=Math.min(54,lane*.57);
+ const axis=[0,1,2,3,4].map(index=>{
+  const y=142-index*29;
+  return '<path class="executive-gridline" d="M48 '+y+'H548"/><text x="40" y="'+(y+4)+'" text-anchor="end">'+(step*index)+'</text>';
+ }).join('');
+ const bars=rows.map((row,index)=>{
+  const x=48+lane*(index+.5),height=116*row.titles/ceiling,y=142-height;
+  return '<g><title>'+esc(row.label+': '+row.titles+' títulos')+'</title><rect class="executive-column" x="'+(x-barWidth/2)+'" y="'+y+'" width="'+barWidth+'" height="'+height+'" rx="4"/>'+
+   '<text class="executive-column-value" x="'+x+'" y="'+(y-7)+'" text-anchor="middle">'+row.titles+'</text><text x="'+x+'" y="164" text-anchor="middle">'+esc(row.label)+'</text></g>';
+ }).join('');
  return '<section class="panel corporate-dashboard-panel executive-chart"><h3>Evolução da carteira</h3><p>Títulos por mês de cadastro</p>'+
-  '<svg viewBox="0 0 600 155" role="img" aria-label="'+esc(rows.map(row=>row.label+': '+row.titles+' títulos').join(', '))+'">'+
-  [30,62,94,125].map(y=>'<path class="executive-gridline" d="M35 '+y+'H565"/>').join('')+
-  '<polygon points="'+points[0][0]+',125 '+line+' '+points.at(-1)[0]+',125"/><polyline points="'+line+'"/>'+
-  points.map(([x,y],index)=>'<circle cx="'+x+'" cy="'+y+'" r="4"><title>'+esc(rows[index].label+': '+rows[index].titles+' títulos')+'</title></circle><text x="'+x+'" y="147" text-anchor="middle">'+esc(rows[index].label)+'</text>').join('')+'</svg></section>';
+  '<svg viewBox="0 0 570 174" role="img" aria-label="'+esc(rows.map(row=>row.label+': '+row.titles+' títulos').join(', '))+'">'+axis+bars+'</svg></section>';
 }
 
 function statusChart(rows){
@@ -123,7 +130,7 @@ function statusChart(rows){
  }).join('');
  return '<section class="panel corporate-dashboard-panel executive-status-chart"><h3>Títulos por situação</h3><div>'+
   '<svg viewBox="0 0 110 110" aria-hidden="true"><g transform="rotate(-90 55 55)">'+arcs+'</g><text x="55" y="53">'+total+'</text><text class="status-caption" x="55" y="67">Títulos</text></svg>'+
-  '<ul>'+visible.map((row,index)=>'<li><i class="status-color-'+index+'"></i><span>'+esc(row.label)+'</span><strong>'+row.titles+'</strong></li>').join('')+'</ul></div></section>';
+  '<ul>'+visible.map((row,index)=>'<li><i class="status-color-'+index+'"></i><span>'+esc(row.label)+'</span><strong>'+row.titles+' <small>'+new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(row.titles/total)+'</small></strong></li>').join('')+'</ul></div></section>';
 }
 
 export function renderCollectionDashboard({target,data,financial,filters,lookups,guard,apply,read}){
@@ -157,8 +164,7 @@ export function renderCollectionDashboard({target,data,financial,filters,lookups
   '<div data-dashboard-status><span role="status"></span> <button type="button" data-refresh-dashboard>Atualizar agora</button></div><div data-dashboard-results>'+(problem?'<p class="notice" role="status">'+esc(problem)+'</p>':
    '<div class="metrics executive-metrics">'+metrics.map(([label,value,icon,description])=>'<article class="metric executive-metric">'+
     metricIcon(icon)+'<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(description)+'</small></div></article>').join('')+'</div>'+
-   '<div class="executive-charts">'+portfolioChart(data.months)+statusChart(data.status)+breakdown('Títulos por cobrador',data.collectors.slice(0,4),'titles',String)+'</div>'+
-   breakdown('Saldo por faixa de atraso',data.aging,'balance',amounts)+
+   '<div class="executive-charts">'+portfolioChart(data.months)+statusChart(data.status)+breakdown('Saldo por faixa de atraso',data.aging,'balance',amounts)+breakdown('Títulos por cobrador',data.collectors.slice(0,4),'titles',String)+'</div>'+
    '<details class="panel executive-details"><summary>Detalhamento da carteira</summary><div class="corporate-dashboard-grid">'+
    breakdown('Títulos por situação',data.status,'titles',String)+
    breakdown('Títulos por cobrador',data.collectors,'titles',String)+'</div>'+

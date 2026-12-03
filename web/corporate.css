@@ -1203,3 +1203,48 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
   color:var(--kf-ink);
  }
 }
+
+@media screen {
+ .executive-main .page-heading {padding-block:9px 7px}
+ .executive-main .page-heading h1 {font-size:clamp(23px,2.2vw,30px);line-height:1.2}
+ .corporate-dashboard.executive-dashboard {gap:9px}
+ #content .executive-dashboard .executive-metrics {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,153px),1fr));
+  gap:8px;
+  margin:0 0 11px;
+ }
+ #content .executive-dashboard .executive-metrics>.executive-metric {
+  display:flex;
+  flex-direction:row;
+  align-items:flex-start;
+  gap:7px;
+  min-height:70px;
+  padding:8px;
+  border:1px solid var(--line);
+  border-top:2px solid var(--rr-accent,#087768);
+ }
+ .executive-metric>div {display:grid;min-width:0;gap:3px}
+ .executive-metric>div>span {font-size:12px;font-weight:650;color:var(--subtle)}
+ #content .executive-dashboard .executive-metric strong {font-size:clamp(15px,1.25vw,19px);line-height:1.15;margin:0}
+ .executive-metric>div>small {font-size:10px;line-height:1.25}
+ .executive-metric-icon {width:23px;height:23px;border-radius:5px;background:var(--wash);color:var(--blue)}
+ .executive-metric-icon svg {width:15px;height:15px}
+ .executive-dashboard [data-dashboard-status] {font-size:12px;color:var(--subtle)}
+ .executive-dashboard [data-dashboard-status] button {min-height:30px}
+ .executive-dashboard .executive-charts {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .executive-dashboard .executive-charts>section {grid-column:auto;min-width:0;margin:0;padding:12px}
+ .executive-dashboard .executive-charts h3 {font-size:15px;line-height:1.3;margin:0 0 6px;color:var(--ink)}
+ .executive-chart svg {max-height:180px}
+ .executive-chart .executive-column {fill:currentColor}
+ .executive-chart .executive-column-value {font-size:14px;font-weight:700;fill:var(--ink)}
+ .executive-status-chart>div {grid-template-columns:minmax(85px,130px) minmax(0,1fr);gap:12px}
+ .executive-status-chart li strong {white-space:nowrap}
+ .executive-status-chart li strong small {font-weight:400;color:var(--subtle);margin-inline-start:4px}
+ .executive-dashboard .corporate-bars {gap:6px}
+ .executive-dashboard .corporate-bars meter {height:9px}
+ .executive-dashboard .executive-details {margin-top:10px}
+}
+@media screen and (max-width:680px){
+ .executive-dashboard .executive-charts {grid-template-columns:minmax(0,1fr)}
+}

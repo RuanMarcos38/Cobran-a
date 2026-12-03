@@ -1,4 +1,4 @@
-import {collectionHero,loadCollectionDashboard,renderCollectionDashboard} from './collection-dashboard.mjs';
+import {collectionHero,loadCollectionDashboard,renderCollectionDashboard} from './collection-dashboard.mjs?v=20261203-executivo;
 import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-recebimento';
 import {debtorContextMarkup,createDebtorContextLoader} from './debtor-context.mjs';
 import {installDatePickers} from './date-picker.mjs';
