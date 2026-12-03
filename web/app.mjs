@@ -376,8 +376,9 @@ async function loadAgreementRegister(filters,status){
   for(const {record,agreement,statement} of statements){
    const reference=statement?.simulation?.reference||agreement.group_id||agreement.id;
    const group=agreements.get(reference)||{
-    reference,id:agreement.id,titleId:record.process.id,debtor:record.debtor?.name,
-    creditor:record.creditor?.name,createdAt:agreement.created_at,total:null,titles:new Map()
+    reference,id:agreement.id,titleId:record.process.id,
+    debtor:statement?.detail?.debtor?.name||record.debtor?.name||state.lookups.debtors?.find(row=>row.id===record.process.debtor_id)?.name,
+    creditor:statement?.detail?.creditor?.name||record.creditor?.name,createdAt:agreement.created_at,total:null,titles:new Map()
    };
    if(statement?.simulation?.total!=null)group.total=Number(statement.simulation.total);
    group.titles.set(record.process.id,{id:record.process.id,reference:record.process.external_ref,balance:Number(record.process.current_amount)||0,amount:Number(agreement.total_amount)||0});
@@ -397,7 +398,7 @@ function renderAgreementRegister(agreements,status,limited){
   const balance=titles.reduce((sum,title)=>sum+title.balance,0);
   const [first]=titles;
   const canPay=status==='active'&&paymentRoles.includes(state.profile.role)&&balance>0;
-  return `<tr><td>${esc(group.reference)}</td><td>${esc(group.debtor||'—')}</td><td>${esc(group.creditor||'—')}</td>
+  return `<tr><td title="${esc(group.reference)}">${esc(group.reference.length>20?group.reference.slice(0,8)+'…'+group.reference.slice(-4):group.reference)}</td><td>${esc(group.debtor||'—')}</td><td>${esc(group.creditor||'—')}</td>
    <td>${esc(group.createdAt?String(group.createdAt).slice(0,10).split('-').reverse().join('/'):'—')}</td>
    <td class="debt-value">${brl(total)}</td><td class="debt-value">${brl(balance)}</td><td>${esc(statusLabels.find(item=>item.id===status)?.name)}</td>
    <td><div class="agreement-row-actions">${button('registered-statement:'+group.titleId+':'+group.id,'Ver acordo','file')}
