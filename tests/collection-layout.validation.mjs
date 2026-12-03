@@ -23,6 +23,9 @@ try {
       components_missing: true, quote: {}, status: 'active',
       detail: { creditor, debtor }, simulation: { reference: 'AC-QA', total: 100, schedule: [] },
     } });
+    if (route.request().url().endsWith('/cobranca_debtor_context')) return route.fulfill({ json: {
+      selection_count: 1, debtor_count: 1, debtor: { ...debtor, document: '000.000.000-00', phone: '47900000000' },
+    } });
     const { action, payload } = route.request().postDataJSON();
     if (action === 'processes' && payload?.filters?.status === 'Acordo formalizado') return route.fulfill({ json: { rows: [formalized, second], count: 2 } });
     if (action === 'payment') payments.push(payload);
@@ -71,6 +74,17 @@ try {
     await search.fill('inexistente');
     await page.getByText('Nenhum devedor encontrado.').waitFor();
     await search.fill('Credor de teste');
+    await page.getByRole('button', { name: 'Devedor de teste' }).click();
+    await page.getByRole('button', { name: 'Cadastro', exact: true }).click();
+    await page.getByRole('heading', { name: 'Cadastro do devedor' }).waitFor();
+    await page.getByText('000.000.000-00', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+    await page.getByText('Nenhum contato registrado.').waitFor();
+    await page.getByRole('button', { name: 'Abrir carteira do credor' }).click();
+    const wallet = page.getByRole('combobox', { name: 'Carteira do credor' });
+    await page.getByRole('button', { name: 'Consultar processos desta carteira' }).waitFor();
+    assert.equal(await wallet.inputValue(), creditor.id);
+    await page.getByRole('button', { name: 'Consultar processos desta carteira' }).click();
     await page.getByRole('button', { name: 'Devedor de teste' }).click();
     await page.getByRole('button', { name: 'Selecionar para negociar' }).click();
     await page.getByText('1 título(s) selecionado(s)', { exact: true }).waitFor();
