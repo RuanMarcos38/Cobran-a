@@ -1247,3 +1247,7 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
 @media screen and (max-width:680px){
  .executive-dashboard .executive-charts {grid-template-columns:minmax(0,1fr)}
 }
+
+@media screen {
+ #content .executive-dashboard .executive-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,153px),1fr)) !important;}
+}
