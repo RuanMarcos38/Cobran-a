@@ -1,8 +1,8 @@
 import {collectionHero,loadCollectionDashboard,renderCollectionDashboard} from './collection-dashboard.mjs?v=20261203-recuperacao';
-import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-parcelas-v2';
+import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-prestacao';
 import {debtorContextMarkup,createDebtorContextLoader} from './debtor-context.mjs';
 import {installDatePickers} from './date-picker.mjs';
-import {navigationGroups,navigationLocation,routeHash,parseRoute,ribbonGroups} from './navigation.mjs';
+import {navigationGroups,navigationLocation,routeHash,parseRoute,ribbonGroups} from './navigation.mjs?v=20261203-prestacao';
 import {openNegotiation,openJointNegotiation} from './negotiation.mjs';
 import {renderAttendance} from './attendance.mjs';
 import {renderCompanyBank} from './company-bank.mjs?v=20261203-estacao';
@@ -529,6 +529,58 @@ async function previewCreditorDashboard(){
  const render=()=>{section.querySelector('[data-creditor-preview]').innerHTML=creditorDashboardMarkup(data,{history:history.checked,receipts:receipts.checked,preview:true});};
  history.onchange=receipts.onchange=render;render();
 }
+async function renderReceiptAccounting(data,filters){
+ const sources=new Map();
+ const ids=[...new Set(data.rows.map(row=>row.debt_id).filter(Boolean))];
+ for(let offset=0;offset<ids.length;offset+=8){
+  const batch=ids.slice(offset,offset+8);
+  const records=await Promise.allSettled(batch.map(id=>api.rpc('detail',{id})));
+  records.forEach((result,index)=>{if(result.status==='fulfilled')sources.set(batch[index],result.value);});
+ }
+ const creditorNames=new Map((state.lookups.creditors||[]).map(row=>[row.id,row.name]));
+ const rows=data.rows.map(receipt=>{
+  const record=sources.get(receipt.debt_id);
+  const creditorId=receipt.creditor_id||record?.process?.creditor_id||record?.creditor?.id;
+  const note=String(receipt.reason||'');
+  const destination=/^\[Recebido no credor\]|pagamento direto no credor/i.test(note)?'Credor':/^\[Recebido na R&R\]/i.test(note)?'R&R':'';
+  return {...receipt,creditorId,creditor:record?.creditor?.name||creditorNames.get(creditorId)||'Não identificado',title:record?.process?.external_ref||'—',destination};
+ });
+ const selected=rows.filter(row=>!filters.creditor_id||row.creditorId===filters.creditor_id);
+ const confirmed=selected.filter(row=>!row.reversed);
+ const cent=value=>Math.round(Number(value||0)*100);
+ const gross=confirmed.reduce((sum,row)=>sum+cent(row.amount),0);
+ const fees=confirmed.reduce((sum,row)=>sum+cent(row.fee_amount),0);
+ const creditorFee=confirmed.filter(row=>row.destination==='Credor').reduce((sum,row)=>sum+cent(row.fee_amount),0);
+ const remittances=confirmed.filter(row=>row.destination==='R&R').reduce((sum,row)=>sum+cent(row.amount)-cent(row.fee_amount),0);
+ const unmapped=rows.filter(row=>!row.creditorId).length;
+ const creditors=[{id:'',name:'Todos'},...(state.lookups.creditors||[])];
+ return {markup:`<section class="panel debt-register">
+  <div class="debt-toolbar">${button('refresh','Atualizar','refresh')}<button type="button" id="accounting-csv" ${!filters.creditor_id||unmapped?'disabled':''}>Gerar prestação de contas (CSV)</button>${button('print','Imprimir / PDF','file')}</div>
+  <form id="receipt-accounting-filter" class="report-tools">
+   ${field('creditor_id','Credor','text',creditors,filters.creditor_id)}
+   ${field('start','Recebido de','date',null,filters.start)}
+   ${field('end','Recebido até','date',null,filters.end)}
+   <button class="primary" type="submit">Aplicar filtros</button>
+  </form>
+  <div class="metrics">${[['Total recebido',gross],['Honorários R&R registrados',fees],['Honorários sobre pagamentos direto ao credor',creditorFee],['Líquido das baixas recebidas pela R&R',remittances]].map(([label,value])=>`<div class="metric"><span>${label}</span><strong>${brl(value/100)}</strong></div>`).join('')}</div>
+  ${unmapped?'<p role="status">Há recebimentos cujo credor não pôde ser identificado. Atualize a consulta antes de exportar.</p>':''}
+  <p>O relatório usa os honorários gravados na baixa. Baixas com destino não informado ficam fora dos totais por destino.</p>
+  <div class="table-wrap"><table aria-label="Recebimentos"><thead><tr><th>Data</th><th>Credor</th><th>Título</th><th>Referência</th><th>Recebido por</th><th>Valor</th><th>Honorários</th><th>Situação</th><th>Ação</th></tr></thead>
+  <tbody>${selected.map(row=>`<tr><td>${esc(row.paid_date)}</td><td>${esc(row.creditor)}</td><td>${esc(row.title)}</td><td>${esc(row.reference)}</td><td>${esc(row.destination||'Não informado')}</td><td>${brl(row.amount)}</td><td>${brl(row.fee_amount)}</td><td>${row.reversed?'Estornado':'Confirmado'}</td><td>${row.reversed?'':button('receipt-reverse:'+row.debt_id+':'+row.id,'Estornar','refresh')}</td></tr>`).join('')||'<tr><td colspan="9">Nenhum recebimento no período.</td></tr>'}</tbody></table></div></section>`,
+  exportRows:confirmed.map(row=>({'Data':row.paid_date,'Credor':row.creditor,'Título':row.title,'Referência':row.reference,'Recebido por':row.destination||'Não informado','Valor recebido':brl(row.amount),'Honorários R&R':brl(row.fee_amount),'Líquido nominal':brl((cent(row.amount)-cent(row.fee_amount))/100)}))
+ };
+}
+function bindReceiptAccounting(report){
+ $('#receipt-accounting-filter').onsubmit=event=>{
+  event.preventDefault();
+  const filters=Object.fromEntries(new FormData(event.currentTarget));
+  if(filters.start&&filters.end&&filters.start>filters.end){notify('A data inicial deve ser anterior à final.');return;}
+  state.filters=filters;
+  guard(load);
+ };
+ $('#accounting-csv').onclick=()=>download(new Blob(['\uFEFF',csv(report.exportRows)],{type:'text/csv;charset=utf-8'}),'prestacao-de-contas.csv');
+ bindActions();
+}
 function renderReport(data){const aggregate=['Painel gerencial','Análise Gerencial','Resultado da Cobrança'].includes(state.section);const labels={portfolio:'Carteira ativa',outstanding:'Total em cobrança',recovered:'Recuperado no período',active:'Processos ativos',closed:'Processos encerrados',agreements:'Acordos ativos',fees:'Honorários gerados',remittances:'Valores a repassar',overdue:'Valor vencido',no_history:'Sem movimentação',broken:'Acordos descumpridos',promises:'Promessas de pagamento'};$('#content').innerHTML=`<div class="toolbar">${button('refresh','Atualizar','refresh','primary')}${aggregate?'':button('export','Exportar CSV','export')}${button('print','Imprimir / PDF','file')}</div><div class="panel"><form id="report-filter" class="report-tools"><label>De <input name="start" type="date" value="${esc(state.filters.start||'')}"></label><label>Até <input name="end" type="date" value="${esc(state.filters.end||'')}"></label><button class="primary">Aplicar período</button></form><p class="muted">Período aplicado à data do recebimento, do atendimento ou do cadastro, conforme o relatório. Títulos captados considera os títulos recebidos pela integração de borderôs.</p><div class="metrics">${Object.entries(labels).filter(([k])=>state.profile.role!=='collector'||!['fees','remittances'].includes(k)).map(([k,l])=>`<div class="metric"><span>${l}</span><strong>${esc(['portfolio','outstanding','recovered','fees','remittances','overdue'].includes(k)?brl(data.metrics[k]):data.metrics[k]||0)}</strong></div>`).join('')}</div><h3>${esc(state.section)}</h3>${aggregate?'<div class="corporate-dashboard"><ul class="corporate-bars">'+['active','closed','agreements','broken','promises'].filter(key=>data.metrics[key]!=null).map(key=>{const count=Number(data.metrics[key])||0;const max=Math.max(1,...['active','closed','agreements','broken','promises'].map(k=>Number(data.metrics[k])||0));return '<li><div><span>'+esc(labels[key])+'</span><strong>'+esc(count)+'</strong></div><meter min="0" max="'+max+'" value="'+count+'" aria-label="'+esc(labels[key])+'"></meter></li>';}).join('')+'</ul></div>':plainTable(data.rows)}</div>`;$('#report-filter').onsubmit=e=>{e.preventDefault();const filters=Object.fromEntries(new FormData(e.target));if(filters.start&&filters.end&&filters.start>filters.end){notify('A data inicial deve ser anterior à data final.');return;}state.filters=filters;guard(load);};bindActions();}
 
 function bindLookups(){
@@ -559,6 +611,14 @@ let loadSequence=0;async function load(){if(state.section==='Central de atendime
  state.count=result.rows.length;
  state.page=Math.min(state.page,Math.max(1,Math.ceil(state.count/25)));
  renderAgreementRegister(result.rows.slice((state.page-1)*25,state.page*25),status,result.limited);
+ return;
+}if(state.section==='Financeiro'&&state.module==='Relatórios'&&paymentRoles.includes(state.profile.role)){
+ const filters=state.filters;
+ const data=await api.rpc('report',{report:'Financeiro',filters:{start:filters.start,end:filters.end}});
+ const report=await renderReceiptAccounting(data,filters);
+ if(seq!==loadSequence)return;
+ $('#content').innerHTML=report.markup;
+ bindReceiptAccounting(report);
  return;
 }if(state.section==='Carteiras de credores'){await renderPortfolios({api,guard,navigate,creditorId:state.filters.creditor_id},$('#content'));return;}if(state.section==='Acompanhamento do credor'){const summary=await api.rpc('creditor_portal_summary',{});if(seq!==loadSequence)return;renderCreditorDashboard(summary);return;}if(financeSections.includes(state.section)){await renderFinance(state.section,{api,modal,guard,notify,navigate},$('#content'));return;}if(state.module==='Comercial'||['Regras de comissão','Distribuição automática','Integrações / API'].includes(state.section)){await renderSector(state.section,{api,modal,guard,notify,navigate},$('#content'));return;}if(pricingSections.includes(state.section)){await renderPricing(state.section,{api,modal,guard,notify},$('#content'));return;}if(type==='users'){r=await api.rpc('team',{operation:'list',include_removed:state.filters.include_removed===true});if(seq!==loadSequence)return;const query=(state.filters.search||'').toLocaleLowerCase('pt-BR');const rows=r.rows.filter(x=>(x.name+' '+x.email).toLocaleLowerCase('pt-BR').includes(query)).sort((a,b)=>String(a[state.sort]??'').localeCompare(String(b[state.sort]??''),'pt-BR')*(state.direction==='asc'?1:-1));state.rows=rows.slice((state.page-1)*25,state.page*25);state.count=rows.length;state.total=null;renderEntities();}else if(type){r=await api.rpc('list',{entity:type,filters:state.filters,page:state.page,sort:state.sort,direction:state.direction});if(seq!==loadSequence)return;state.rows=r.rows;state.count=r.count;state.total=r.total;renderEntities();}else if(state.module==='Processo'&&state.section!=='Consulta de Recebimentos'){const debtor=state.activeDebtor;if(!debtor){return renderDebtorDirectory();}const rows=await loadDebtorTitles(debtor,state.filters,state.sort,state.direction);if(seq!==loadSequence)return;state.count=rows.length;state.total=rows.reduce((sum,row)=>sum+Math.round(Number(row.current_amount??0)*100),0)/100;state.page=Math.min(state.page,Math.max(1,Math.ceil(state.count/25)));state.rows=rows.slice((state.page-1)*25,state.page*25);renderProcesses();}else{r=await api.rpc('report',{report:state.section,filters:state.filters});if(seq!==loadSequence)return;state.rows=r.rows;renderReport(r);}}finally{state.busy=false;}}
 function modal(title,fields,onSubmit,options={}){document.querySelector('dialog')?.remove();const d=document.createElement('dialog');d.innerHTML=`<form><div class="modal-head"><h2>${esc(title)}</h2><button type="button" data-cancel aria-label="Fechar">${icon('close')}</button></div><div class="form-grid">${fields}</div>${options.inlineErrors?'<p class="notice" data-modal-error role="alert" hidden></p>':''}<div class="modal-actions"><button type="button" data-cancel>Cancelar</button>${onSubmit&&!options.inlineSubmit?'<button class="primary" type="submit">Salvar</button>':''}</div></form>`;document.body.append(d);d.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>d.close());if(onSubmit)d.querySelector('form').onsubmit=e=>{e.preventDefault();const b=e.submitter||d.querySelector('[type=submit]');
@@ -604,7 +664,8 @@ function titlePaymentFields(d,{inline=false,agreement=false}={}){
  const {process,fee_contract_id:contractId}=d;
  const fields=(inline?'':'<p>Título '+esc(process.external_ref)+'</p>')+'<div id="payment-quote">'+financialSummary(d.financial)+'</div>'
   +(agreement?'<input type="hidden" name="allocation" value="standard"><p>A baixa será aplicada às parcelas do título no acordo.</p>':select('allocation','Aplicar pagamento',[{id:'standard',name:'Baixa padrão'},{id:'principal',name:'Abater diretamente do capital'}]))
-  +'<label>Valor recebido<input name="amount" type="number" min="0.01" step="0.01" required></label>'+input('reference','Referência única da transação')
+  +'<label>Valor recebido<input name="amount" type="number" min="0.01" step="0.01" required></label>'
+  +(agreement?select('received_by','Quem recebeu',[{id:'',name:'Selecione'},{id:'rr',name:'R&R'},{id:'creditor',name:'Direto no credor'}]):'')+input('reference','Referência única da transação')
   +input('paid_date','Data do recebimento','date')+input('reason','Descrição / comprovação');
  const reconciliation=contractId?input('origin','Origem da transação (banco / provedor)','text','manual')
   +select('confirmed','Recebimento confirmado',[{id:'false',name:'Pendente'},{id:'true',name:'Confirmado'}])
@@ -614,9 +675,11 @@ function titlePaymentFields(d,{inline=false,agreement=false}={}){
 async function saveTitlePayment(d,data){
  const {process,fee_contract_id:contractId}=d;
  const reference=String(data.reference||'').trim();
- const reason=String(data.reason||'').trim();
+ const {received_by,...form}=data;
+ const reason=String(form.reason||'').trim();
  if(!(Number(data.amount)>0)||!data.paid_date||!reference||!reason)throw Error('Preencha o valor, a data, a referência e a descrição do recebimento.');
- await api.rpc(contractId?'pricing_payment':'payment',{id:process.id,...data,reference,reason,...(contractId?{contract_id:contractId,transaction_id:reference}:{})});
+ const note=received_by==='creditor'?'[Recebido no credor] '+reason:received_by==='rr'?'[Recebido na R&R] '+reason:reason;
+ await api.rpc(contractId?'pricing_payment':'payment',{id:process.id,...form,reference,reason:note,...(contractId?{contract_id:contractId,transaction_id:reference}:{})});
 }
 function bindTitlePaymentDate(dlg,process){
  let quoteSequence=0;
@@ -668,6 +731,14 @@ async function action(id){if(id==='debtor-creditor-portfolio'&&state.activeDebto
  if(['negotiate','simulate'].includes(id)||id.startsWith('negotiate:')||id.startsWith('simulate:')){const mode=id.startsWith('simulate')?'simulation':'agreement';let target=id.includes(':')?id.slice(id.indexOf(':')+1):null;if(!target){if(state.selected.size===1)target=[...state.selected][0];else if(state.selected.size>1)return openJointNegotiation({api,modal,notify,guard,profile:state.profile,mode,openPayment:openTitlePayment,refresh:async ident=>{state.detail=await api.rpc('detail',{id:ident});state.selected.clear();state.tab=2;}},[...state.selected]);else if(state.tab!==0&&state.detail)target=state.detail.process.id;else throw Error('Selecione um título na lista ou clique em Simular na linha desejada.');}return openNegotiation({api,modal,notify,guard,profile:state.profile,mode,openPayment:openTitlePayment,refresh:async ident=>{state.detail=await api.rpc('detail',{id:ident});state.tab=2;}},target);}
 
  if(id==='open-agreement-register')return navigate('Processo','Acordos gerados');
+ if(id.startsWith('receipt-reverse:')){
+  if(!paymentRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
+  const [,debtId,receiptId]=id.split(':');
+  return modal('Estornar baixa do recebimento','<p>O valor será devolvido ao saldo do título e o recebimento permanecerá visível como estornado.</p>'+input('reason','Motivo do estorno'),async data=>{
+   await api.rpc('reverse',{id:debtId,receipt_id:receiptId,reason:data.reason.trim()});
+   notify('Recebimento estornado.');
+  },{inlineErrors:true});
+ }
  if(id.startsWith('registered-statement:')){
   if(!agreementRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
   const [,titleId,agreementId]=id.split(':');

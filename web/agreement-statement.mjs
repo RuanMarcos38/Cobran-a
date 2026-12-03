@@ -59,6 +59,7 @@ export async function openAgreementStatement({api,modal,guard,profile,payment,ti
  const receipt=payment?`<details class="collection-disclosure agreement-receipt"><summary>Registrar pagamento · ${esc(payment.title)}</summary>
   <p>Saldo atual deste título: <strong>${brl(payment.balance)}</strong></p>
   ${payment.fields}
+  <p data-payment-application role="status"></p><div class="toolbar"><button type="button" data-use-title-balance>Aplicar ao saldo do título</button></div>
   <div class="toolbar"><button class="primary" type="submit">Confirmar baixa</button></div>
  </details>`:'';
  const html=`<section class="negotiation">
@@ -96,7 +97,7 @@ export async function openAgreementStatement({api,modal,guard,profile,payment,ti
    const fresh=await api.rpc('detail',{id:payment.titleId});
    const pending=firstPending(installmentsFor(fresh,id));
    if(!pending||pending.id!==next.id||cents(values.amount)>installmentBalance(pending)){
-    throw Error('O saldo desta parcela mudou ou o valor excede o saldo. Reabra o demonstrativo e confira o valor.');
+    throw Error('O valor supera o saldo desta parcela ou a parcela mudou. Para um recebimento maior, clique em Aplicar ao saldo do título.');
    }
   }
   await payment.save(values);
@@ -117,9 +118,13 @@ export async function openAgreementStatement({api,modal,guard,profile,payment,ti
    receipt.open=true;
    const field=receipt.querySelector('[name=amount]');
    field.value=amount;
+   receipt.querySelector('[data-payment-application]').textContent=selectInstallment?'Baixa limitada ao saldo desta parcela.':'Baixa sobre o saldo do título, em ordem de vencimento.';
+   const feedback=dialog.querySelector('[data-modal-error]');
+   if(feedback){feedback.hidden=true;feedback.textContent='';}
    field.focus();
   };
   dialog.querySelector('[data-open-agreement-payment]').onclick=()=>openPayment('');
+  dialog.querySelector('[data-use-title-balance]').onclick=()=>openPayment(dialog.querySelector('[name=amount]').value);
   const parcelButton=dialog.querySelector('[data-pay-installment]');
   if(parcelButton)parcelButton.onclick=()=>openPayment((installmentBalance(next)/100).toFixed(2),true);
  }
