@@ -62,6 +62,11 @@ try {
       const selected=modules.getByRole('link', { name: 'Cobranças e acordos', exact: true });
       const shortcutBox=await shortcut.boundingBox(), selectedBox=await selected.boundingBox();
       assert.equal(shortcutBox.y, selectedBox.y);
+      const mainIcon=selected.locator('svg.ribbon-symbol');
+      const secondaryIcon=shortcut.locator('svg.ribbon-symbol');
+      assert.equal(Math.round((await mainIcon.boundingBox()).width),32);
+      assert.equal(Math.round((await secondaryIcon.boundingBox()).width),19);
+      assert.notEqual(await mainIcon.locator('path').getAttribute('d'),await secondaryIcon.locator('path').getAttribute('d'));
       assert.ok(shortcutBox.x>selectedBox.x);
       await page.getByRole('button', {name:'Usar tema escuro'}).click();
       assert.equal(await shortcut.evaluate(link=>getComputedStyle(link).color), 'rgb(220, 234, 243)');
