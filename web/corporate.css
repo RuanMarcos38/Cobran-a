@@ -272,3 +272,33 @@ html :is(.app-main,.login,dialog) button.primary:hover:not(:disabled){background
 .creditor-chat article{padding:10px 0;border-bottom:1px solid var(--line)}
 .creditor-chat article p{white-space:pre-wrap;overflow-wrap:anywhere}
 .creditor-chat textarea{display:block;width:100%;min-height:80px}
+
+/* Carteira e ficha do devedor */
+.collection-directory{padding:clamp(16px,2.4vw,28px)}
+.collection-directory-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.collection-directory-header h2{margin:0}
+.collection-directory-search{margin:20px 0 14px;max-width:480px}
+.collection-directory-search input{width:100%;min-height:40px}
+.collection-directory .table-wrap{margin:0}
+.collection-directory th:first-child{width:62%}
+.collection-directory [data-open-debtor]{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;width:100%;background:transparent;border-color:transparent;color:var(--ink);font-weight:650;white-space:normal}
+.collection-directory [data-open-debtor]:hover{background:var(--canvas);border-color:var(--line)}
+.collection-directory [data-open-debtor] span{color:var(--subtle);font-size:18px}
+.collection-directory .collection-menu summary{cursor:pointer;padding:8px 12px;border:1px solid var(--line);border-radius:6px}
+.collection-workspace .collection-head{align-items:center;gap:16px}
+.collection-workspace .collection-identity h2{font-size:clamp(19px,2vw,25px);line-height:1.25;overflow-wrap:anywhere}
+.collection-workspace .collection-list-tools{align-items:center;gap:10px}
+.collection-workspace [data-selection-count]{color:var(--subtle);font-variant-numeric:tabular-nums}
+.collection-workspace table td:nth-child(3){font-variant-numeric:tabular-nums}
+.collection-workspace .collection-status{display:inline-block;padding:3px 8px;border-radius:5px;color:var(--ink);background:var(--canvas);font-size:12px}
+.collection-workspace .collection-status-agreement{color:#244c39;background:#e1eee5}
+.collection-workspace .collection-agreement-panel{margin-top:12px}
+.collection-workspace .collection-agreement-panel summary{font-weight:650;border-inline-start:3px solid #5a886b}
+.collection-workspace .collection-agreement-panel[open] summary{margin-bottom:10px}
+@media(max-width:640px){
+ .collection-directory th:first-child{width:auto}
+ .collection-directory .collection-controls,.collection-workspace .collection-controls{width:100%;flex-wrap:wrap}
+ .collection-workspace .collection-head{align-items:flex-start}
+ .collection-workspace .collection-list-tools,.collection-workspace .collection-selection{align-items:flex-start}
+ .collection-workspace [data-selection-count]{flex-basis:100%}
+}
