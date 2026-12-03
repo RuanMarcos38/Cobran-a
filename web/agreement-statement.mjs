@@ -17,15 +17,16 @@ export async function openAgreementStatement({api,modal,guard,profile,payment},i
   <p>${esc(f.note||statementNote)}</p>
   ${f.titles.map(t=>`<details><summary>${esc(t.reference)} · ${brl(t.total)}</summary>${table(t.rows)}</details>`).join('')}
  </details>`:'';
- const receipt=payment?`<details class="collection-disclosure"><summary>Dar baixa no pagamento · ${esc(payment.title)}</summary>
+ const receipt=payment?`<details class="collection-disclosure agreement-receipt"><summary>Registrar pagamento · ${esc(payment.title)}</summary>
   <p>Saldo atual deste título: <strong>${brl(payment.balance)}</strong></p>
   ${payment.fields}
-  <div class="toolbar"><button class="primary" type="submit">Registrar pagamento</button></div>
+  <div class="toolbar"><button class="primary" type="submit">Confirmar baixa</button></div>
  </details>`:'';
  const html=`<section class="negotiation">
   <h3>Acordo · ${esc(s.reference)}</h3>
   <p>${esc(data.detail.debtor.name)} · ${esc(data.detail.creditor.name)}</p>
   <p>Valor acordado: <strong>${brl(s.total)}</strong> · Entrada acordada: ${brl(s.entry)} · Valor parcelado: ${brl(s.remaining)}</p>
+  ${payment?'<div class="toolbar agreement-receipt-toolbar"><button type="button" class="primary" data-open-agreement-payment>Registrar pagamento</button></div>':''}
   ${receipt}
   <details class="collection-disclosure"><summary>Parcelas contratadas (${s.schedule.length})</summary>
    <div class="table-wrap"><table><thead><tr><th>Pagamento</th><th>Vencimento</th><th>Valor contratado</th></tr></thead><tbody>
@@ -37,7 +38,14 @@ export async function openAgreementStatement({api,modal,guard,profile,payment},i
  </section>`;
  const dialog=modal('Demonstrativo do acordo gravado',html,payment?.save,{inlineSubmit:true});
  dialog.classList.add('negotiation-dialog');
- payment?.bind(dialog);
+ if(payment){
+  payment.bind(dialog);
+  dialog.querySelector('[data-open-agreement-payment]').onclick=()=>{
+   const receipt=dialog.querySelector('.agreement-receipt');
+   receipt.open=true;
+   receipt.querySelector('[name=amount]').focus();
+  };
+ }
  if(f&&canExportProposal(profile))for(const format of ['pdf','xlsx'])dialog.querySelector('[data-recorded-'+format+']').onclick=()=>guard(async()=>{const authorized=await authorizeProposalExport(api);const fresh=await api.agreementStatement(id);fresh.simulation.statement=recoveredStatement(fresh);if(!fresh.simulation.statement)throw Error('Memória financeira indisponível. Reabra o demonstrativo.');downloadProposal(fresh.detail,fresh.quote,fresh.simulation,format,authorized);});
  return dialog;
 }

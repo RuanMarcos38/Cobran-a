@@ -1,5 +1,5 @@
 import {collectionHero,loadCollectionDashboard,renderCollectionDashboard} from './collection-dashboard.mjs';
-import {openAgreementStatement} from './agreement-statement.mjs';
+import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-recebimento';
 import {debtorContextMarkup,createDebtorContextLoader} from './debtor-context.mjs';
 import {installDatePickers} from './date-picker.mjs';
 import {navigationGroups,navigationLocation,routeHash,parseRoute,ribbonGroups} from './navigation.mjs';
@@ -554,7 +554,7 @@ async function openRecord(id){if(entity()==='users'){entityForm(state.rows.find(
 function newProcess(){const dlg=modal('Novo processo',input('external_ref','Número do processo')+select('creditor_id','Cliente credor',state.lookups.creditors)+select('debtor_id','Devedor',state.lookups.debtors)+input('original_amount','Valor original','number')+input('due_date','Vencimento','date')+input('contract_ref','Contrato','text','',false)+select('assigned_to','Cobrador',state.lookups.users)+input('team','Equipe','text','',false)+input('supervisor','Supervisor','text','',false)+input('carrier','Portador','text','',false)+input('commercial','Comercial','text','',false)+select('financial_mode','Periodicidade contratual',financialModes)+input('grace_days','Carência em dias','number','0')+input('interest_percent','Juros por período (%)','number','0')+input('fine_percent','Multa (%)','number','0')+input('notes','Observações','text','',false),async data=>{await api.rpc('new_process',data);state.lookups=await api.rpc('lookups');});const creditor=dlg.querySelector('[name=creditor_id]'),debtor=dlg.querySelector('[name=debtor_id]');const update=()=>{const rows=state.lookups.debtors.filter(x=>x.creditor_id===creditor.value);debtor.innerHTML=rows.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');};const applyContract=()=>{update();const c=state.lookups.creditors.find(x=>x.id===creditor.value);for(const [name,value] of Object.entries({financial_mode:c?.financial_mode||'monthly',interest_percent:c?.default_interest??'1',fine_percent:c?.default_fine??'2',grace_days:c?.grace_days||'0'}))dlg.querySelector(`[name=${name}]`).value=value;};creditor.onchange=applyContract;applyContract();}
 function titlePaymentFields(d,{inline=false}={}){
  const {process,fee_contract_id:contractId}=d;
- const fields=(inline?'':'<p>Título '+esc(process.external_ref)+'</p>')+'<div id="payment-quote">'+(inline?'':financialSummary(d.financial))+'</div>'
+ const fields=(inline?'':'<p>Título '+esc(process.external_ref)+'</p>')+'<div id="payment-quote">'+financialSummary(d.financial)+'</div>'
   +select('allocation','Aplicar pagamento',[{id:'standard',name:'Baixa padrão'},{id:'principal',name:'Abater diretamente do capital'}])
   +input('amount','Valor recebido','number')+input('reference','Referência única da transação')
   +input('paid_date','Data do recebimento','date')+input('reason','Descrição / comprovação');
@@ -573,7 +573,7 @@ function bindTitlePaymentDate(dlg,process){
   const seq=++quoteSequence,as_of=dlg.querySelector('[name=paid_date]').value;
   if(!as_of)return;
   const quote=await api.rpc('quote',{id:process.id,as_of});
-  if(seq===quoteSequence)dlg.querySelector('#payment-quote').innerHTML=financialSummary(quote);
+  if(seq===quoteSequence&&dlg.isConnected&&dlg.open)dlg.querySelector('#payment-quote').innerHTML=financialSummary(quote);
  });
  return dlg;
 }
