@@ -28,7 +28,7 @@ try {
   });
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 820 });
-    await page.goto('http://127.0.0.1:8765/#/Processo/Cobran%C3%A7a');
+    await page.goto('http://127.0.0.1:8765/?viewport=' + width + '#/Processo/Cobran%C3%A7a');
     await page.getByRole('heading', { name: 'Devedores', exact: true }).waitFor().catch(async error => {
       console.error((await page.locator('body').innerText()).slice(0, 1500));
       throw error;
