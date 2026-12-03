@@ -147,7 +147,6 @@ html :is(.app-main,.login,dialog) button.primary:hover:not(:disabled){background
 .executive-filter summary,.executive-details summary{cursor:pointer;font-weight:650;color:var(--blue)}
 .executive-filter form,.executive-details .corporate-dashboard-grid{margin-top:14px}
 .corporate-dashboard.executive-dashboard .executive-metrics{
- grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)) !important;
  gap:14px;
 }
 .executive-dashboard .executive-metric{
