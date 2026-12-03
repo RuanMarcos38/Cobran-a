@@ -248,7 +248,7 @@ async function openDebtorContactCard(debtor){
 }
 function debtorEventMarkup(data){
  const rows=data.rows.map(row=>'<article><strong>'+esc(row.debtor_name)+' · '+esc(row.channel)+' · '+esc(row.outcome)+'</strong><small>'+esc(portalTimestamp(row.occurred_at))+' · '+esc(row.actor_name)+(row.shared?'':' · Nota interna')+'</small><p>'+esc(row.note)+'</p></article>').join('');
- return '<p><strong>'+esc(data.attempts)+'</strong> tentativas · <strong>'+esc(data.effective)+'</strong> contatos efetivos</p><div class="history">'+(rows||'<p>Nenhum contato registrado.</p>')+'</div>';
+ return '<p><strong>'+esc(data.attempts)+'</strong> registros · <strong>'+esc(data.effective)+'</strong> registros de contato efetivo</p><div class="history">'+(rows||'<p>Nenhum contato registrado.</p>')+'</div>';
 }
 function mountDebtorEvents(debtor){
  const panel=$('[data-debtor-events]');
@@ -270,12 +270,16 @@ function openDebtorEvent(debtor){
  const local=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
  modal('Registrar contato · '+debtor.name,
   input('occurred_at','Data e hora do contato','datetime-local',local)+
+  '<label>Quantidade de contatos<input name="contact_count" type="number" min="1" max="999" step="1" value="1" required></label>'+
   select('channel','Canal',['Ligação','E-mail','WhatsApp','Outro'])+
   select('outcome','Resultado',['Sem resposta','Contato efetivo','Retorno combinado','Promessa de pagamento','Contato inválido'])+
   select('shared','Visibilidade',[{id:'false',name:'Nota interna'},{id:'true',name:'Visível ao credor'}],'false')+
   '<label>Observação<textarea name="note" rows="4" required></textarea></label>',
   async data=>{
-   await api.rpc('debtor_contact_event_add',{...data,id:debtor.id,occurred_at:new Date(data.occurred_at).toISOString()});
+   const {contact_count,...contact}=data;
+   const quantity=Number(contact_count);
+   if(!Number.isInteger(quantity)||quantity<1||quantity>999)throw Error('Informe uma quantidade entre 1 e 999.');
+   await api.rpc('debtor_contact_event_add',{...contact,id:debtor.id,note:'Quantidade de contatos: '+quantity+' · '+contact.note.trim(),occurred_at:new Date(contact.occurred_at).toISOString()});
    notify('Contato registrado no histórico.');
   });
 }
@@ -294,6 +298,8 @@ function renderProcesses(){
    ${button('refresh','Recarregar','refresh')}${button('new','Novo processo','plus')}${button('print','Imprimir','file')}
    ${['admin','master','supervisor','collector','finance'].includes(role)?button('simulate','Simular','file')+button('negotiate','Gerar acordo','money','primary'):''}
    ${state.detail&&paymentRoles.includes(role)?button('payment','Pagamentos','money'):''}
+   ${canReadHistory&&role!=='creditor'?button('debtor-event-add','Registrar contato','file'):''}
+   ${canOpenPortfolio?button('debtor-creditor-portfolio','Movimentação da carteira','folder'):''}
    ${state.detail&&['admin','master','supervisor','collector','finance'].includes(role)?button('status','Alterar situação','refresh'):''}
     <details class="collection-menu"><summary>Mais ações</summary><div>
      ${button('export','Exportar CSV','export')}
@@ -353,49 +359,63 @@ function financialSummary(f){if(!f)return '';return `<div class="notice"><strong
 function details(obj){if(Array.isArray(obj))return obj.map(details).join('')||'<p class="muted">Nenhum acordo registrado.</p>';if(!obj)return '';const labels={name:'Nome',document:'CPF/CNPJ',email:'E-mail',phone:'Telefone',external_ref:'Processo',original_amount:'Valor original',current_amount:'Saldo atual',due_date:'Vencimento',app_status:'Situação',contract_ref:'Contrato',total_amount:'Valor negociado',installments:'Parcelas',status:'Status'};return `<div class="detail-grid">${Object.entries(labels).filter(([k])=>obj[k]!==undefined).map(([k,l])=>`<div><small>${l}</small><strong>${esc(k.includes('amount')?brl(obj[k]):obj[k])}</strong></div>`).join('')}</div>`;}
 const tableLabels={name:'Nome',email:'E-mail',active:'Ativo',amount:'Valor',fee_amount:'Honorários',fee_rate:'Taxa (%)',paid_date:'Data do recebimento',reference:'Referência',reversed:'Estornado',created_at:'Cadastro',debt_id:'Identificador do processo',actor:'Operador',reason:'Motivo',installment_id:'Parcela',situacao:'Situação',saldo:'Saldo',processo:'Processo',cliente:'Cliente',devedor:'Devedor',valor_original:'Valor original',data:'Data',canal:'Canal',assunto:'Assunto',descricao:'Descrição',processos:'Processos',bordero:'Borderô',nome:'Nome',ativo:'Ativo'};
 function plainTable(rows){if(!rows.length)return '<p class="muted">Nenhum registro.</p>';const keys=Object.keys(rows[0]).filter(k=>!['id','tenant_id','metadata','payload'].includes(k));return `<div class="table-wrap"><table><thead><tr>${keys.map(k=>`<th>${esc(tableLabels[k]||k)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${keys.map(k=>`<td>${esc(typeof r[k]==='object'?JSON.stringify(r[k]):k==='role'?(roleNames[r[k]]||r[k]):['amount','fee_amount','original_amount','current_amount','saldo','valor_original'].includes(k)?brl(r[k]):typeof r[k]==='boolean'?(r[k]?'Sim':'Não'):r[k])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
-function renderAgreementRegister(rows,status){
- const creditorById=new Map((state.lookups.creditors||[]).map(row=>[row.id,row.name]));
- const debtorById=new Map((state.lookups.debtors||[]).map(row=>[row.id,row.name]));
- const creditors=[{id:'',name:'Todos'},...(state.lookups.creditors||[])];
- const amount=value=>value==null?'—':brl(value);
- const balance=rows.reduce((total,row)=>total+(Number(row.current_amount)||0),0);
- const openGroups=new Set([...document.querySelectorAll('.agreement-debtor-group[open]')].map(group=>group.dataset.agreementGroup));
- const groups=new Map();
- for(const row of rows){
-  const key=JSON.stringify([row.debtor_id||row.id,row.creditor_id]);
-  if(!groups.has(key))groups.set(key,{
-   debtor:row.debtor_name||debtorById.get(row.debtor_id)||'Devedor',
-   creditor:row.creditor_name||creditorById.get(row.creditor_id)||'Credor',
-   titles:[]
-  });
-  groups.get(key).titles.push(row);
+async function loadAgreementRegister(filters,status){
+ const statuses=status==='active'?['Acordo formalizado','Parcialmente pago','Aguardando pagamento']:status==='paid'?['Quitado']:['Acordo descumprido'];
+ const query=(titleStatus,page)=>api.rpc('processes',{filters:{scope:'Todos',status:titleStatus,debtor:filters.debtor,creditor_id:filters.creditor_id},page,sort:'created_at',direction:'desc'});
+ const initial=await Promise.all(statuses.map(value=>query(value,1)));
+ if(initial.reduce((total,result)=>total+result.count,0)>250)return {rows:[],limited:true};
+ const requests=statuses.flatMap((value,index)=>Array.from({length:Math.max(0,Math.ceil(initial[index].count/25)-1)},(_,page)=>query(value,page+2)));
+ const pages=[...initial,...await Promise.all(requests)];
+ const titles=[...new Map(pages.flatMap(result=>result.rows).map(row=>[row.id,row])).values()];
+ const agreements=new Map();
+ for(let offset=0;offset<titles.length;offset+=6){
+  const records=await Promise.all(titles.slice(offset,offset+6).map(row=>api.rpc('detail',{id:row.id})));
+  const statements=await Promise.all(records.flatMap(record=>record.agreements
+   .filter(agreement=>agreement.status===status)
+   .map(async agreement=>({record,agreement,statement:await api.agreementStatement(agreement.id).catch(()=>null)}))));
+  for(const {record,agreement,statement} of statements){
+   const reference=statement?.simulation?.reference||agreement.group_id||agreement.id;
+   const group=agreements.get(reference)||{
+    reference,id:agreement.id,titleId:record.process.id,debtor:record.debtor?.name,
+    creditor:record.creditor?.name,createdAt:agreement.created_at,total:null,titles:new Map()
+   };
+   if(statement?.simulation?.total!=null)group.total=Number(statement.simulation.total);
+   group.titles.set(record.process.id,{id:record.process.id,reference:record.process.external_ref,balance:Number(record.process.current_amount)||0,amount:Number(agreement.total_amount)||0});
+   agreements.set(reference,group);
+  }
  }
- const canPay=paymentRoles.includes(state.profile.role)&&status==='Acordo formalizado';
- const results=[...groups].map(([key,group])=>`<details class="agreement-debtor-group" data-agreement-group="${esc(key)}"${openGroups.has(key)?' open':''}>
-  <summary><strong>${esc(group.debtor)}</strong><span>${esc(group.creditor)}</span><span>${group.titles.length} título(s) nesta página</span><strong>${brl(group.titles.reduce((sum,row)=>sum+(Number(row.current_amount)||0),0))}</strong></summary>
-  <div class="table-wrap"><table aria-label="Títulos vinculados ao acordo"><thead><tr><th>Título</th><th>Vencimento</th><th class="debt-value">Valor original</th><th class="debt-value">Saldo atual</th><th>Situação</th><th>Ações</th></tr></thead>
-  <tbody>${group.titles.map(row=>`<tr>
-   <td>${esc(row.external_ref||'—')}</td>
-   <td>${esc(row.due_date?row.due_date.slice(0,10).split('-').reverse().join('/'):'—')}</td>
-   <td class="debt-value">${amount(row.original_amount)}</td>
-   <td class="debt-value">${amount(row.current_amount)}</td>
-   <td>${esc(row.app_status||status)}</td>
-   <td><div class="agreement-row-actions">${button('registered-agreement:'+row.id,'Ver acordo','file')}${canPay&&Number(row.current_amount)>0?button('registered-payment:'+row.id,'Registrar pagamento','money'):''}</div></td>
-  </tr>`).join('')}</tbody></table></div>
- </details>`).join('');
- $('#content').innerHTML=`<section class="panel debt-register" aria-label="Consulta de débitos">
+ const search=String(filters.reference||'').trim().toLowerCase();
+ return {rows:[...agreements.values()].filter(group=>!search||group.reference.toLowerCase().includes(search))
+  .sort((left,right)=>String(right.createdAt||'').localeCompare(String(left.createdAt||'')))};
+}
+function renderAgreementRegister(agreements,status,limited){
+ const statusLabels=[{id:'active',name:'Ativo'},{id:'paid',name:'Quitado'},{id:'broken',name:'Descumprido'}];
+ const creditors=[{id:'',name:'Todos'},...(state.lookups.creditors||[])];
+ const result=agreements.map(group=>{
+  const titles=[...group.titles.values()];
+  const total=group.total??titles.reduce((sum,title)=>sum+title.amount,0);
+  const balance=titles.reduce((sum,title)=>sum+title.balance,0);
+  const [first]=titles;
+  const canPay=status==='active'&&paymentRoles.includes(state.profile.role)&&balance>0;
+  return `<tr><td>${esc(group.reference)}</td><td>${esc(group.debtor||'—')}</td><td>${esc(group.creditor||'—')}</td>
+   <td>${esc(group.createdAt?String(group.createdAt).slice(0,10).split('-').reverse().join('/'):'—')}</td>
+   <td class="debt-value">${brl(total)}</td><td class="debt-value">${brl(balance)}</td><td>${esc(statusLabels.find(item=>item.id===status)?.name)}</td>
+   <td><div class="agreement-row-actions">${button('registered-statement:'+group.titleId+':'+group.id,'Ver acordo','file')}
+    ${canPay?button(titles.length===1?'registered-payment:'+first.id:'registered-group-payment:'+group.id,'Registrar pagamento','money'):''}</div></td></tr>`;
+ }).join('');
+ $('#content').innerHTML=`<section class="panel debt-register" aria-label="Acordos registrados">
   <form id="agreement-register-filters" class="debt-query">
-   <div class="debt-toolbar"><button type="submit" class="primary">${icon('search')} Buscar débitos</button><button type="button" id="clear-agreement-query">Limpar filtros</button></div>
-   <fieldset class="debt-fields">
-    <legend>Critérios de busca</legend>
+   <div class="debt-toolbar"><button type="submit" class="primary">${icon('search')} Buscar acordos</button><button type="button" id="clear-agreement-query">Limpar filtros</button></div>
+   <fieldset class="debt-fields"><legend>Critérios de busca</legend>
     ${field('debtor','Devedor','search',null,state.filters.debtor)}
     ${field('creditor_id','Credor','text',creditors,state.filters.creditor_id)}
-    ${field('process','Referência do título','search',null,state.filters.process)}
-    ${field('status','Situação','text',['Acordo formalizado','Acordo descumprido'],status)}
+    ${field('reference','Referência do acordo','search',null,state.filters.reference)}
+    ${field('status','Situação do acordo','text',statusLabels,status)}
    </fieldset>
   </form>
-  <div class="debt-summary" aria-live="polite"><span><strong>${state.count}</strong> título(s) encontrado(s)</span><span>Saldo nesta página <strong>${brl(balance)}</strong></span></div>
-  ${results||'<p class="agreement-empty">Nenhum débito encontrado para esses filtros.</p>'}
+  <div class="debt-summary" aria-live="polite"><strong>${state.count} acordo(s) encontrado(s)</strong></div>
+  <div class="table-wrap"><table aria-label="Acordos gerados"><thead><tr><th>Acordo</th><th>Devedor</th><th>Credor</th><th>Data</th><th>Valor acordado</th><th>Saldo dos títulos</th><th>Situação</th><th>Ações</th></tr></thead>
+  <tbody>${result||`<tr><td colspan="8">${limited?'Refine a busca por devedor ou credor para consultar até 250 títulos vinculados.':'Nenhum acordo encontrado para esses filtros.'}</td></tr>`}</tbody></table></div>
   <div class="debt-toolbar debt-pagination"><span>Página ${state.page} de ${Math.max(1,Math.ceil(state.count/25))}</span>${button('prev','Anterior','folder')}${button('next','Próxima','folder')}</div>
  </section>`;
  const form=$('#agreement-register-filters');
@@ -411,6 +431,14 @@ function renderAgreementRegister(rows,status){
   guard(load);
  };
  bindActions();
+ document.querySelectorAll('[data-action^="registered-group-payment:"]').forEach(control=>{
+  const group=agreements.find(item=>control.dataset.action.endsWith(':'+item.id));
+  control.onclick=()=>guard(()=>{
+   const titles=[...group.titles.values()].filter(title=>title.balance>0);
+   const dialog=modal('Registrar pagamento · acordo',select('title_id','Título para aplicar a baixa',titles.map(title=>({id:title.id,name:title.reference+' · '+brl(title.balance)})))+'<button type="button" class="primary" data-continue-payment>Continuar</button>',null);
+   dialog.querySelector('[data-continue-payment]').onclick=()=>guard(()=>action('registered-payment:'+dialog.querySelector('[name=title_id]').value));
+  });
+ });
 }
 async function openRegisteredAgreement(id){
  if(!agreementRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
@@ -524,12 +552,12 @@ function bindLookups(){
 
 function bindDetail(){bindActions();}
 let loadSequence=0;async function load(){if(state.section==='Central de atendimento'){await renderAttendance({api,modal,guard,notify,channel:'email',sector:'collections'},$('#content'));return;}if(state.section==='WhatsApp da cobrança'){await renderAttendance({api,modal,guard,notify,channel:'whatsapp',sector:'collections'},$('#content'));return;}const seq=++loadSequence;state.busy=true;try{const type=entity();let r;if(state.module==='Relatórios'&&state.section==='Dashboard Geral'){const filters=state.filters;const read=async()=>{const [data,financial]=await Promise.all([loadCollectionDashboard(api,filters),visibleSections('Relatórios').includes('Financeiro')?api.rpc('report',{report:'Financeiro',filters:{start:filters.start,end:filters.end}}).catch(()=>null):null]);return {data,financial:financial?.metrics,receipts:financial?.rows};};const snapshot=await read();if(seq!==loadSequence)return;renderCollectionDashboard({target:$('#content'),...snapshot,read,filters,lookups:state.lookups,guard,apply:async filters=>{state.filters=filters;await load();}});return;}if(state.section==='Minha empresa'){await renderCompanyBank('Minha empresa',{api,modal,guard,notify},$('#content'));return;}if(state.section==='Acordos gerados'){
- const status=state.filters.status==='Acordo descumprido'?'Acordo descumprido':'Acordo formalizado';
- const filters={scope:'Todos',status,debtor:state.filters.debtor,creditor_id:state.filters.creditor_id,process:state.filters.process};
- r=await api.rpc('processes',{filters,page:state.page,sort:'created_at',direction:'desc'});
+ const status=['paid','broken'].includes(state.filters.status)?state.filters.status:'active';
+ const result=await loadAgreementRegister(state.filters,status);
  if(seq!==loadSequence)return;
- state.count=r.count;
- renderAgreementRegister(r.rows,status);
+ state.count=result.rows.length;
+ state.page=Math.min(state.page,Math.max(1,Math.ceil(state.count/25)));
+ renderAgreementRegister(result.rows.slice((state.page-1)*25,state.page*25),status,result.limited);
  return;
 }if(state.section==='Carteiras de credores'){await renderPortfolios({api,guard,navigate,creditorId:state.filters.creditor_id},$('#content'));return;}if(state.section==='Acompanhamento do credor'){const summary=await api.rpc('creditor_portal_summary',{});if(seq!==loadSequence)return;renderCreditorDashboard(summary);return;}if(financeSections.includes(state.section)){await renderFinance(state.section,{api,modal,guard,notify,navigate},$('#content'));return;}if(state.module==='Comercial'||['Regras de comissão','Distribuição automática','Integrações / API'].includes(state.section)){await renderSector(state.section,{api,modal,guard,notify,navigate},$('#content'));return;}if(pricingSections.includes(state.section)){await renderPricing(state.section,{api,modal,guard,notify},$('#content'));return;}if(type==='users'){r=await api.rpc('team',{operation:'list',include_removed:state.filters.include_removed===true});if(seq!==loadSequence)return;const query=(state.filters.search||'').toLocaleLowerCase('pt-BR');const rows=r.rows.filter(x=>(x.name+' '+x.email).toLocaleLowerCase('pt-BR').includes(query)).sort((a,b)=>String(a[state.sort]??'').localeCompare(String(b[state.sort]??''),'pt-BR')*(state.direction==='asc'?1:-1));state.rows=rows.slice((state.page-1)*25,state.page*25);state.count=rows.length;state.total=null;renderEntities();}else if(type){r=await api.rpc('list',{entity:type,filters:state.filters,page:state.page,sort:state.sort,direction:state.direction});if(seq!==loadSequence)return;state.rows=r.rows;state.count=r.count;state.total=r.total;renderEntities();}else if(state.module==='Processo'&&state.section!=='Consulta de Recebimentos'){const debtor=state.activeDebtor;if(!debtor){return renderDebtorDirectory();}const rows=await loadDebtorTitles(debtor,state.filters,state.sort,state.direction);if(seq!==loadSequence)return;state.count=rows.length;state.total=rows.reduce((sum,row)=>sum+Math.round(Number(row.current_amount??0)*100),0)/100;state.page=Math.min(state.page,Math.max(1,Math.ceil(state.count/25)));state.rows=rows.slice((state.page-1)*25,state.page*25);renderProcesses();}else{r=await api.rpc('report',{report:state.section,filters:state.filters});if(seq!==loadSequence)return;state.rows=r.rows;renderReport(r);}}finally{state.busy=false;}}
 function modal(title,fields,onSubmit,options={}){document.querySelector('dialog')?.remove();const d=document.createElement('dialog');d.innerHTML=`<form><div class="modal-head"><h2>${esc(title)}</h2><button type="button" data-cancel aria-label="Fechar">${icon('close')}</button></div><div class="form-grid">${fields}</div><div class="modal-actions"><button type="button" data-cancel>Cancelar</button>${onSubmit&&!options.inlineSubmit?'<button class="primary" type="submit">Salvar</button>':''}</div></form>`;document.body.append(d);d.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>d.close());if(onSubmit)d.querySelector('form').onsubmit=e=>{e.preventDefault();const b=d.querySelector('[type=submit]');b.disabled=true;guard(async()=>{try{await onSubmit(Object.fromEntries(new FormData(e.target)));d.close();if(options.reload!==false)await load();}finally{b.disabled=false;}});};d.showModal();return d;}
@@ -610,6 +638,13 @@ async function action(id){if(id==='debtor-creditor-portfolio'&&state.activeDebto
  if(['negotiate','simulate'].includes(id)||id.startsWith('negotiate:')||id.startsWith('simulate:')){const mode=id.startsWith('simulate')?'simulation':'agreement';let target=id.includes(':')?id.slice(id.indexOf(':')+1):null;if(!target){if(state.selected.size===1)target=[...state.selected][0];else if(state.selected.size>1)return openJointNegotiation({api,modal,notify,guard,profile:state.profile,mode,openPayment:openTitlePayment,refresh:async ident=>{state.detail=await api.rpc('detail',{id:ident});state.selected.clear();state.tab=2;}},[...state.selected]);else if(state.tab!==0&&state.detail)target=state.detail.process.id;else throw Error('Selecione um título na lista ou clique em Simular na linha desejada.');}return openNegotiation({api,modal,notify,guard,profile:state.profile,mode,openPayment:openTitlePayment,refresh:async ident=>{state.detail=await api.rpc('detail',{id:ident});state.tab=2;}},target);}
 
  if(id==='open-agreement-register')return navigate('Processo','Acordos gerados');
+ if(id.startsWith('registered-statement:')){
+  if(!agreementRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
+  const [,titleId,agreementId]=id.split(':');
+  const record=await api.rpc('detail',{id:titleId});
+  if(!record.agreements.some(agreement=>agreement.id===agreementId))throw Error('Acordo não localizado.');
+  return showTitleAgreement(record,agreementId);
+ }
  if(id.startsWith('registered-payment:')){
   if(!paymentRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
   const record=await api.rpc('detail',{id:id.slice('registered-payment:'.length)});
