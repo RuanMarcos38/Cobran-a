@@ -48,7 +48,7 @@ try {
     await group.locator('summary').click();
     const title = page.getByRole('row').filter({ hasText: 'QA-02' });
     await title.getByRole('button', { name: 'Dar baixa', exact: true }).click();
-    const payment = page.getByRole('dialog', { name: 'Dar baixa no pagamento' });
+    const payment = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Dar baixa no pagamento' }) });
     await payment.getByText('Título QA-02', { exact: true }).waitFor();
     const previousPayments = payments.length;
     await payment.getByLabel('Valor recebido').fill('10.50');
@@ -60,7 +60,7 @@ try {
     assert.equal(payments.length, previousPayments + 1);
     assert.equal(payments.at(-1).id, 'formalized');
     assert.equal(Number(payments.at(-1).amount), 10.5);
-    await group.locator('summary').click();
+    await page.locator('.collection-agreement-panel:not([open]) summary').click();
     await title.getByRole('button', { name: 'Ver acordo', exact: true }).click();
     await page.getByRole('heading', { name: 'Demonstrativo do acordo gravado' }).waitFor();
     await page.getByRole('button', { name: 'Cancelar' }).click();
