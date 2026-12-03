@@ -221,7 +221,7 @@ const emailTools=()=>({api,modal,notify,guard,refresh:async()=>{if(state.detail)
 function renderDetail(){if(!state.detail)return '<div class="empty"><strong>Abra um título na lista para ver os detalhes do processo.</strong></div>';const d=state.detail;
   if(state.tab===1)return `<div class="panel"><h3>Cliente credor</h3>${details(d.creditor)}${button('client-processes','Consultar carteira','search')}</div>`;
   if(state.tab===2)return `<div class="panel"><h3>Processo ${esc(d.process.external_ref)}</h3>${financialSummary(d.financial)}<details class="collection-disclosure"><summary>Dados do processo</summary>${details(d.process)}</details><details class="collection-disclosure"><summary>Ações do processo</summary><div class="toolbar">${['admin','master','supervisor','collector','finance'].includes(state.profile.role)?button('email-send','Enviar cobrança por email','file')+button('email-history','Histórico de emails','file'):''}${button('contract','Regra do contrato','file')}${['admin','master'].includes(state.profile.role)?button('title-grace','Carência do título','file'):''}${button('status','Alterar situação','refresh')}${button('history','Registrar atendimento','plus')}${button('agreement','Gerar acordo','money')}${button('payment','Registrar recebimento','money')}${button('document','Adicionar documento','file')}${button('receipts','Recebimentos / estorno','money')}</div></details></div>`;
-  if(state.tab===6)return `<section class="panel collection-agreement-panel" data-title-agreements><h3>Acordos e parcelas · ${esc(d.process.external_ref)}</h3>${d.agreements.some(x=>x.status==='active')?button('payment','Dar baixa neste título','money'):''}${details(d.agreements)}${['admin','master','supervisor','collector','finance'].includes(state.profile.role)?d.agreements.map(a=>button('agreement-statement:'+a.id,'Demonstrativo do acordo '+a.id,'file')).join(''):''}<h3>Parcelas</h3>${plainTable(d.installments)}</section>`;
+  if(state.tab===6)return `<section class="panel collection-agreement-panel" data-title-agreements><h3>Acordos e parcelas · ${esc(d.process.external_ref)}</h3>${details(d.agreements)}${['admin','master','supervisor','collector','finance'].includes(state.profile.role)?d.agreements.map(a=>button('agreement-statement:'+a.id,'Demonstrativo do acordo '+a.id,'file')).join(''):''}<h3>Parcelas</h3>${plainTable(d.installments)}</section>`;
   if(state.tab===4)return `<div class="panel">${button('document','Adicionar documento','plus')}<div class="history">${d.documents.map(r=>`<article><strong>${esc(r.name)}</strong> ${button('download:'+r.id,'Baixar','export')}<small>${esc(r.created_at)}</small></article>`).join('')||'Nenhum documento anexado.'}</div></div>`;
   const logs=state.tab===5?d.history.filter(x=>x.channel==='voice'):d.history;
   return `<div class="panel">${button('history','Registrar contato','plus')}<div class="history">${logs.map(r=>`<article><strong>${esc(r.subject||r.channel)}</strong><small>${esc(r.created_at)} · ${esc(r.operator_name||'Sistema')}</small><p>${esc(r.content)}</p></article>`).join('')||'Nenhum atendimento registrado.'}</div></div>`;
@@ -249,7 +249,6 @@ function renderAgreementRegister(rows,status){
   <div class="table-wrap"><table><thead><tr><th>Título</th><th>Ações</th></tr></thead><tbody>
    ${group.titles.map(row=>`<tr><td>${esc(row.external_ref||'—')}</td><td><div class="collection-controls">
     ${button('registered-agreement:'+row.id,'Ver acordo','file')}
-    ${paymentRoles.includes(state.profile.role)?button('registered-payment:'+row.id,'Dar baixa','money'):''}
    </div></td></tr>`).join('')}
   </tbody></table></div>
  </details>`).join('');
@@ -277,7 +276,7 @@ async function openRegisteredAgreement(id){
  if(!agreementRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
  const record=await api.rpc('detail',{id});
  if(!record.agreements.length){notify('Nenhum acordo foi localizado neste título.');return;}
- const open=agreementId=>openAgreementStatement({api,modal,guard,profile:state.profile},agreementId);
+ const open=agreementId=>showTitleAgreement(record,agreementId);
  if(record.agreements.length===1)return open(record.agreements[0].id);
  const dialog=modal('Acordos do título '+record.process.external_ref,record.agreements.map(agreement=>
   `<article>${details(agreement)}<button type="button" data-agreement-id="${esc(agreement.id)}">Ver demonstrativo</button></article>`
@@ -393,7 +392,7 @@ let loadSequence=0;async function load(){if(state.section==='Central de atendime
  renderAgreementRegister(r.rows,status);
  return;
 }if(state.section==='Carteiras de credores'){await renderPortfolios({api,guard,navigate},$('#content'));return;}if(state.section==='Acompanhamento do credor'){const summary=await api.rpc('creditor_portal_summary',{});if(seq!==loadSequence)return;renderCreditorDashboard(summary);return;}if(financeSections.includes(state.section)){await renderFinance(state.section,{api,modal,guard,notify,navigate},$('#content'));return;}if(state.module==='Comercial'||['Regras de comissão','Distribuição automática','Integrações / API'].includes(state.section)){await renderSector(state.section,{api,modal,guard,notify,navigate},$('#content'));return;}if(pricingSections.includes(state.section)){await renderPricing(state.section,{api,modal,guard,notify},$('#content'));return;}if(type==='users'){r=await api.rpc('team',{operation:'list',include_removed:state.filters.include_removed===true});if(seq!==loadSequence)return;const query=(state.filters.search||'').toLocaleLowerCase('pt-BR');const rows=r.rows.filter(x=>(x.name+' '+x.email).toLocaleLowerCase('pt-BR').includes(query)).sort((a,b)=>String(a[state.sort]??'').localeCompare(String(b[state.sort]??''),'pt-BR')*(state.direction==='asc'?1:-1));state.rows=rows.slice((state.page-1)*25,state.page*25);state.count=rows.length;state.total=null;renderEntities();}else if(type){r=await api.rpc('list',{entity:type,filters:state.filters,page:state.page,sort:state.sort,direction:state.direction});if(seq!==loadSequence)return;state.rows=r.rows;state.count=r.count;state.total=r.total;renderEntities();}else if(state.module==='Processo'&&state.section!=='Consulta de Recebimentos'){const debtor=state.activeDebtor;if(!debtor){renderProcesses();return;}const rows=await loadDebtorTitles(debtor,state.filters,state.sort,state.direction);if(seq!==loadSequence)return;state.count=rows.length;state.total=rows.reduce((sum,row)=>sum+Math.round(Number(row.current_amount??0)*100),0)/100;state.page=Math.min(state.page,Math.max(1,Math.ceil(state.count/25)));state.rows=rows.slice((state.page-1)*25,state.page*25);renderProcesses();}else{r=await api.rpc('report',{report:state.section,filters:state.filters});if(seq!==loadSequence)return;state.rows=r.rows;renderReport(r);}}finally{state.busy=false;}}
-function modal(title,fields,onSubmit,options={}){document.querySelector('dialog')?.remove();const d=document.createElement('dialog');d.innerHTML=`<form><div class="modal-head"><h2>${esc(title)}</h2><button type="button" data-cancel aria-label="Fechar">${icon('close')}</button></div><div class="form-grid">${fields}</div><div class="modal-actions"><button type="button" data-cancel>Cancelar</button>${onSubmit?'<button class="primary" type="submit">Salvar</button>':''}</div></form>`;document.body.append(d);d.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>d.close());if(onSubmit)d.querySelector('form').onsubmit=e=>{e.preventDefault();const b=d.querySelector('[type=submit]');b.disabled=true;guard(async()=>{try{await onSubmit(Object.fromEntries(new FormData(e.target)));d.close();if(options.reload!==false)await load();}finally{b.disabled=false;}});};d.showModal();return d;}
+function modal(title,fields,onSubmit,options={}){document.querySelector('dialog')?.remove();const d=document.createElement('dialog');d.innerHTML=`<form><div class="modal-head"><h2>${esc(title)}</h2><button type="button" data-cancel aria-label="Fechar">${icon('close')}</button></div><div class="form-grid">${fields}</div><div class="modal-actions"><button type="button" data-cancel>Cancelar</button>${onSubmit&&!options.inlineSubmit?'<button class="primary" type="submit">Salvar</button>':''}</div></form>`;document.body.append(d);d.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>d.close());if(onSubmit)d.querySelector('form').onsubmit=e=>{e.preventDefault();const b=d.querySelector('[type=submit]');b.disabled=true;guard(async()=>{try{await onSubmit(Object.fromEntries(new FormData(e.target)));d.close();if(options.reload!==false)await load();}finally{b.disabled=false;}});};d.showModal();return d;}
 function input(name,label,type='text',value='',required=true){return `<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?`min="0" step="${['grace_days','installments'].includes(name)?'1':'0.01'}" ${['fee_percent','default_interest','default_fine','interest_percent','fine_percent','discount_percent','discount_limit'].includes(name)?'max="100"':''}`:''}></label>`;}
 function select(name,label,options,value=''){return `<label>${label}<select name="${name}" required>${options.map(o=>`<option value="${esc(typeof o==='string'?o:o.id)}" ${String(value)===String(typeof o==='string'?o:o.id)?'selected':''}>${esc(typeof o==='string'?o:o.name)}</option>`).join('')}</select></label>`;}
 function userAccessForm(record={}){const roles=[{id:'admin',name:'Administrador'},{id:'supervisor',name:'Gestor'},{id:'collector',name:'Negociador'},{id:'finance',name:'Financeiro'},{id:'commercial_manager',name:'Gestor comercial'},{id:'commercial',name:'Comercial'},{id:'creditor',name:'Cliente — acesso limitado'}].filter(r=>state.profile.role!=='supervisor'||['collector','creditor'].includes(r.id));if(record.id&&state.profile.role==='supervisor'&&!['collector','creditor'].includes(record.role)){modal('Usuário protegido','<p>Somente o administrador pode editar gestores e administradores.</p>',null);return;}modal(record.id?'Editar acesso':'Criar usuário','<p>Autorize o e-mail e escolha o perfil. Depois, o usuário abre este sistema, clica em Criar meu acesso e confirma o e-mail para definir seu acesso. A autorização vale por 7 dias.</p>'+input('name','Nome','text',record.name||'')+(record.id&&!record.invitation?'':input('email','E-mail autorizado','email',record.email||''))+select('role','Perfil',roles,record.role||'collector')+select('creditor_id','Cliente (somente portal credor)',[{id:'',name:'Nenhum'},...state.lookups.creditors],record.creditor_id||'')+input('discount_limit','Desconto máximo autorizado (%)','number',record.discount_limit||'0')+select('active','Acesso',[{id:'true',name:'Ativo'},{id:'false',name:'Desativado'}],String(record.active!==false))+(state.profile.role==='supervisor'?'':select('can_manage_users','Gestor pode criar e editar negociadores e clientes',[{id:'false',name:'Não autorizado'},{id:'true',name:'Autorizado'}],String(record.can_manage_users===true)))+'<fieldset><legend>Permissões do perfil Cliente credor</legend><p>Somente dados do cliente vinculado. Estas permissões nunca liberam dados de outra empresa.</p>'+clientPermissions.map(([k,l])=>select('access_'+k,l,[{id:'false',name:'Bloqueado'},{id:'true',name:'Liberado'}],String(record.client_access?.[k]??(k==='processes')))).join('')+'</fieldset>',data=>api.rpc('team',{operation:'save',id:record.id,invitation:record.invitation,...data,can_manage_users:data.role==='supervisor'&&data.can_manage_users==='true',client_access:Object.fromEntries(clientPermissions.map(([k])=>[k,data['access_'+k]==='true']))}));const dlg=document.querySelector('dialog');dlg.querySelector('[name=creditor_id]').required=false;}
@@ -410,20 +409,22 @@ function entityForm(record={}){const type=entity();if(type==='creditors'&&!recor
 }
 async function openRecord(id){if(entity()==='users'){entityForm(state.rows.find(x=>x.id===id));return;}if(entity()){const r=await api.rpc('get',{entity:entity(),id});if(state.profile.role==='collector'&&entity()==='debtors'){await openDebtorContactCard(r);return;}entityForm(r);return;}state.detail=await api.rpc('detail',{id});state.tab=2;renderProcesses();}
 function newProcess(){const dlg=modal('Novo processo',input('external_ref','Número do processo')+select('creditor_id','Cliente credor',state.lookups.creditors)+select('debtor_id','Devedor',state.lookups.debtors)+input('original_amount','Valor original','number')+input('due_date','Vencimento','date')+input('contract_ref','Contrato','text','',false)+select('assigned_to','Cobrador',state.lookups.users)+input('team','Equipe','text','',false)+input('supervisor','Supervisor','text','',false)+input('carrier','Portador','text','',false)+input('commercial','Comercial','text','',false)+select('financial_mode','Periodicidade contratual',financialModes)+input('grace_days','Carência em dias','number','0')+input('interest_percent','Juros por período (%)','number','0')+input('fine_percent','Multa (%)','number','0')+input('notes','Observações','text','',false),async data=>{await api.rpc('new_process',data);state.lookups=await api.rpc('lookups');});const creditor=dlg.querySelector('[name=creditor_id]'),debtor=dlg.querySelector('[name=debtor_id]');const update=()=>{const rows=state.lookups.debtors.filter(x=>x.creditor_id===creditor.value);debtor.innerHTML=rows.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');};const applyContract=()=>{update();const c=state.lookups.creditors.find(x=>x.id===creditor.value);for(const [name,value] of Object.entries({financial_mode:c?.financial_mode||'monthly',interest_percent:c?.default_interest??'1',fine_percent:c?.default_fine??'2',grace_days:c?.grace_days||'0'}))dlg.querySelector(`[name=${name}]`).value=value;};creditor.onchange=applyContract;applyContract();}
-function openPayment(d){
+function titlePaymentFields(d,{inline=false}={}){
  const {process,fee_contract_id:contractId}=d;
- const fields='<p>Título '+esc(process.external_ref)+'</p><div id="payment-quote">'+financialSummary(d.financial)+'</div>'
+ const fields=(inline?'':'<p>Título '+esc(process.external_ref)+'</p>')+'<div id="payment-quote">'+(inline?'':financialSummary(d.financial))+'</div>'
   +select('allocation','Aplicar pagamento',[{id:'standard',name:'Baixa padrão'},{id:'principal',name:'Abater diretamente do capital'}])
   +input('amount','Valor recebido','number')+input('reference','Referência única da transação')
   +input('paid_date','Data do recebimento','date')+input('reason','Descrição / comprovação');
  const reconciliation=contractId?input('origin','Origem da transação (banco / provedor)','text','manual')
   +select('confirmed','Recebimento confirmado',[{id:'false',name:'Pendente'},{id:'true',name:'Confirmado'}])
   +select('reconciled','Valor conciliado e alocado a este título',[{id:'false',name:'Pendente'},{id:'true',name:'Conciliado'}]):'';
- const dlg=modal('Dar baixa no pagamento',fields+reconciliation,async data=>{
-  await api.rpc(contractId?'pricing_payment':'payment',{id:process.id,...data,...(contractId?{contract_id:contractId,transaction_id:data.reference}:{})});
-  state.detail=await api.rpc('detail',{id:process.id});
-  state.tab=2;
- });
+ return fields+reconciliation;
+}
+async function saveTitlePayment(d,data){
+ const {process,fee_contract_id:contractId}=d;
+ await api.rpc(contractId?'pricing_payment':'payment',{id:process.id,...data,...(contractId?{contract_id:contractId,transaction_id:data.reference}:{})});
+}
+function bindTitlePaymentDate(dlg,process){
  let quoteSequence=0;
  dlg.querySelector('[name=paid_date]').onchange=()=>guard(async()=>{
   const seq=++quoteSequence,as_of=dlg.querySelector('[name=paid_date]').value;
@@ -432,6 +433,30 @@ function openPayment(d){
   if(seq===quoteSequence)dlg.querySelector('#payment-quote').innerHTML=financialSummary(quote);
  });
  return dlg;
+}
+function openPayment(d){
+ const dlg=modal('Dar baixa no pagamento',titlePaymentFields(d),async data=>{
+  await saveTitlePayment(d,data);
+  state.detail=await api.rpc('detail',{id:d.process.id});
+  state.tab=2;
+ });
+ return bindTitlePaymentDate(dlg,d.process);
+}
+function showTitleAgreement(record,agreementId){
+ const payable=paymentRoles.includes(state.profile.role)
+  && Number(record.process.current_amount)>0
+  && record.agreements.some(agreement=>agreement.id===agreementId&&agreement.status==='active');
+ const payment=payable?{
+  title:record.process.external_ref,
+  balance:record.process.current_amount,
+  fields:titlePaymentFields(record,{inline:true}),
+  bind:dialog=>bindTitlePaymentDate(dialog,record.process),
+  save:async values=>{
+   await saveTitlePayment(record,values);
+   notify('Pagamento registrado no título '+record.process.external_ref+'.');
+  }
+ }:null;
+ return openAgreementStatement({api,modal,guard,profile:state.profile,payment},agreementId);
 }
 async function openTitlePayment(id){return openPayment(await api.rpc('detail',{id}));}
 async function confirmRegistryDeletion(type,rid){
@@ -443,10 +468,6 @@ async function action(id){if(id==='debtor-event-add'&&state.activeDebtor)return 
 
  if(id==='open-agreement-register')return navigate('Processo','Acordos gerados');
  if(id.startsWith('registered-agreement:'))return openRegisteredAgreement(id.slice('registered-agreement:'.length));
- if(id.startsWith('registered-payment:')){
-  if(!paymentRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
-  return openTitlePayment(id.slice('registered-payment:'.length));
- }
  if(id.startsWith('view-title-agreement:')){
   if(!agreementRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
   state.detail=await api.rpc('detail',{id:id.slice('view-title-agreement:'.length)});
@@ -526,7 +547,7 @@ async function action(id){if(id==='debtor-event-add'&&state.activeDebtor)return 
  if(id==='client-processes'){state.filters={creditor_id:process.creditor_id,scope:'Todos'};state.activeDebtor=null;state.debtorQuery='';state.selected.clear();state.detail=null;state.tab=0;state.page=1;await load();return;}
  if(id==='status'){modal('Alterar situação',select('status','Situação',statuses,process.app_status)+input('reason','Motivo'),async data=>{await api.rpc('status',{id:process.id,...data});state.detail=await api.rpc('detail',{id:process.id});});return;}
  if(id==='history'){modal('Registrar contato',select('channel','Canal / tipo',[{id:'human',name:'Observação'},{id:'voice',name:'Ligação'},{id:'email',name:'Registro de e-mail'},{id:'promise',name:'Promessa de pagamento'}],state.tab===5?'voice':'human')+select('outcome','Resultado do contato',[{id:'Tentativa sem resposta',name:'Tentativa sem resposta'},{id:'Contato efetivado',name:'Contato efetivado'},{id:'Retorno combinado',name:'Retorno combinado'},{id:'Promessa de pagamento',name:'Promessa de pagamento'},{id:'Contato inválido',name:'Contato inválido'},{id:'Observação',name:'Observação'}])+input('subject','Assunto')+input('content','Descrição do ocorrido')+input('promised_date','Data prometida','date','',false),async data=>{const {outcome,subject,...record}=data;await api.rpc('history',{id:process.id,...record,subject:outcome+' · '+subject});state.detail=await api.rpc('detail',{id:process.id});});return;}
- if(id.startsWith('agreement-statement:'))return openAgreementStatement({api,modal,guard,profile:state.profile},id.slice('agreement-statement:'.length));
+ if(id.startsWith('agreement-statement:'))return showTitleAgreement(d,id.slice('agreement-statement:'.length));
  if(id==='agreement')return openNegotiation({api,modal,notify,guard,profile:state.profile,openPayment:openTitlePayment,refresh:async ident=>{state.detail=await api.rpc('detail',{id:ident});state.tab=2;}},process.id);
  if(id==='receipts'){const r=await api.rpc('report',{report:'Recebimentos',filters:{}});const rows=r.rows.filter(x=>x.debt_id===process.id);const dlg=modal('Recebimentos do processo',rows.map(x=>`<article class="receipt"><strong>${esc(x.reference)}</strong><span>${brl(x.amount)} · ${esc(x.paid_date)} · ${x.reversed?'Estornado':'Confirmado'}</span>${!x.reversed&&['admin','master','finance'].includes(state.profile.role)?`<button type="button" data-reverse="${esc(x.id)}">Estornar</button>`:''}</article>`).join('')||'<p>Nenhum recebimento registrado.</p>',null);dlg.querySelectorAll('[data-reverse]').forEach(b=>b.onclick=()=>{modal('Estornar recebimento',input('reason','Motivo do estorno'),async data=>{await api.rpc('reverse',{id:process.id,receipt_id:b.dataset.reverse,...data});state.detail=await api.rpc('detail',{id:process.id});});});return;}
  if(id==='payment')return openPayment(d);
