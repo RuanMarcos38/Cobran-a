@@ -477,3 +477,42 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
 @media screen and (max-width:768px){
  .sidebar .ribbon-command-group{display:contents}
 }
+
+/* Ficha de cobrança com aba de trabalho e grade financeira. */
+@media screen{
+ .collection-work-tab{
+  display:flex;align-items:center;gap:10px;width:max-content;max-width:100%;
+  margin:4px 0 0 4px;padding:0 6px 0 13px;min-height:34px;
+  color:#12254a;background:#f7f9fc;border:1px solid #aebed3;border-bottom:0;font-weight:600;
+ }
+ .collection-work-tab button{border:0;background:transparent;padding:3px;color:inherit;font-size:0;min-height:28px}
+ .collection-work-tab button .icon{width:16px;height:16px}
+ .collection-workspace .collection-identity-fields{display:grid;grid-template-columns:1.15fr 1fr;gap:8px 14px}
+ .collection-workspace .collection-identity-fields>div{min-width:0;display:flex;align-items:center;gap:8px;color:#12254a}
+ .collection-workspace .collection-debtor-summary .collection-identity-fields :is(h2,p){
+  flex:1;margin:0;padding:4px 8px;min-width:0;min-height:30px;font-size:14px;font-weight:500;
+  background:#fffde7;border:1px solid #aebed3;overflow-wrap:anywhere;
+ }
+ .collection-workspace .collection-identity-fields p button{margin-inline-start:6px;min-height:25px}
+ html[data-theme=dark] .collection-work-tab,
+ html[data-theme=dark] .collection-workspace .collection-identity-fields>div{background:var(--work-bar);color:#dceaf3;border-color:var(--work-rule)}
+ html[data-theme=dark] .collection-workspace .collection-debtor-summary .collection-identity-fields :is(h2,p){background:var(--work-header);color:#dceaf3;border-color:var(--work-rule)}
+}
+@media screen and (min-width:769px){
+ .collection-workspace .collection-command-bar{gap:0;padding:3px 4px;border-block:1px solid #aebed3;border-radius:0}
+ .collection-workspace .collection-command-bar>button,
+ .collection-workspace .collection-command-bar>details>summary{
+  padding:5px 13px;min-height:34px;border:0;border-inline-end:1px solid #aebed3;border-radius:0;background:transparent;color:var(--ink);
+ }
+ .collection-workspace .collection-command-bar>button:hover{background:var(--work-hover)}
+ .collection-workspace .collection-command-bar>button.primary{border-radius:0}
+ .collection-workspace .collection-navigation{margin-top:12px}
+ .collection-workspace .collection-navigation>button{border:1px solid #aebed3;border-bottom:0;border-radius:1px}
+ .collection-workspace .collection-debtor-summary .collection-identity{width:100%}
+ .collection-workspace #tab-content>.table-wrap{border-radius:0}
+ .collection-workspace #tab-content table th{background:#e2e8f2;color:#12254a}
+ html[data-theme=dark] .collection-workspace #tab-content table th{background:var(--work-header);color:#dceaf3}
+}
+@media screen and (max-width:768px){
+ .collection-workspace .collection-identity-fields{grid-template-columns:minmax(0,1fr)}
+}
