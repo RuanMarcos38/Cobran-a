@@ -1053,3 +1053,153 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
  .negotiation-dialog .agreement-receipt label {margin-block:5px}
  .negotiation-dialog .agreement-receipt :is(input,select) {min-height:34px}
 }
+
+/* Ficha de cobrança no padrão visual autorizado da Konfiansa. */
+@media screen {
+ body:has(.collection-ledger,.collection-query-workspace) {
+  --kf-paper:#f0f3f7;
+  --kf-command:#e8edf5;
+  --kf-line:#aab8cf;
+  --kf-ink:#0c214b;
+  --kf-grid:#fff;
+  --kf-field:#fffbe4;
+ }
+ html[data-theme=dark] body:has(.collection-ledger,.collection-query-workspace) {
+  --kf-paper:#182637;
+  --kf-command:#21334a;
+  --kf-line:#506581;
+  --kf-ink:#e7eefb;
+  --kf-grid:#142130;
+  --kf-field:#29394a;
+ }
+ body:has(.collection-ledger,.collection-query-workspace) #app>.app-account-bar {
+  min-height:36px;
+  padding-block:3px;
+  background:var(--kf-command);
+  color:var(--kf-ink);
+  border-bottom:1px solid var(--kf-line);
+ }
+ body:has(.collection-ledger,.collection-query-workspace) .app-account-bar :is(.user-summary strong,.user-summary small) {
+  color:var(--kf-ink);
+ }
+ body:has(.collection-ledger,.collection-query-workspace) .app-account-bar .app-account-actions>button {
+  min-height:27px;
+  padding:2px 6px;
+  color:var(--kf-ink);
+  background:var(--kf-paper);
+  border:1px solid var(--kf-line);
+  border-radius:2px;
+ }
+ body:has(.collection-ledger,.collection-query-workspace) .app-account-bar .app-account-actions>button:hover {
+  background:var(--kf-grid);
+ }
+ #content .collection-ledger {
+  color:var(--kf-ink);
+  border:1px solid var(--kf-line);
+  background:var(--kf-paper);
+  font-family:"Segoe UI",Tahoma,sans-serif;
+ }
+ #content .collection-ledger :is(.collection-work-tab,.collection-command-bar,.collection-navigation,.collection-debtor-summary) {
+  color:var(--kf-ink);
+  border-color:var(--kf-line);
+  border-radius:0;
+ }
+ #content .collection-ledger .collection-work-tab {
+  background:var(--kf-command);
+  outline:1px solid var(--kf-line);
+  min-width:105px;
+  padding-inline:10px 4px;
+ }
+ #content .collection-ledger .collection-command-bar {
+  background:var(--kf-command);
+  border-block:1px solid var(--kf-line);
+  gap:0;
+ }
+ #content .collection-ledger .collection-command-bar>button,
+ #content .collection-ledger .collection-command-bar>details>summary {
+  border-inline-end:1px solid var(--kf-line);
+  background:transparent;
+  color:var(--kf-ink);
+  font-weight:500;
+ }
+ #content .collection-ledger .collection-command-bar>button:hover {
+  background:var(--kf-grid);
+ }
+ #content .collection-ledger .collection-navigation {
+  background:var(--kf-paper);
+  padding:9px 8px 0;
+  gap:0;
+ }
+ #content .collection-ledger .collection-navigation>button {
+  border-color:var(--kf-line);
+  border-radius:0;
+  color:var(--kf-ink);
+  background:var(--kf-command);
+ }
+ #content .collection-ledger .collection-navigation>button[aria-pressed=true] {
+  background:var(--kf-grid);
+  box-shadow:none;
+ }
+ #content .collection-ledger .collection-debtor-summary {
+  background:var(--kf-paper);
+  padding:8px 11px 4px;
+ }
+ #content .collection-ledger .collection-debtor-summary .collection-identity-fields :is(h2,p) {
+  color:var(--kf-ink);
+  background:var(--kf-field);
+  border-color:var(--kf-line);
+  border-radius:0;
+ }
+ #content .collection-ledger #tab-content>.table-wrap {
+  border:1px solid var(--kf-line);
+  background:var(--kf-grid);
+ }
+ #content .collection-ledger #tab-content>.table-wrap :is(th,td) {
+  border-color:var(--kf-line);
+  color:var(--kf-ink);
+ }
+ #content .collection-ledger #tab-content>.table-wrap th {
+  background:var(--kf-command);
+  text-align:center;
+ }
+ #content .collection-ledger #tab-content>.table-wrap .totals {
+  background:var(--kf-command);
+  color:var(--kf-ink);
+  border-color:var(--kf-line);
+ }
+ #content .collection-ledger .collection-title-link {
+  border:0;
+  color:var(--kf-ink);
+  background:transparent;
+  text-align:left;
+ }
+ #content .collection-ledger .collection-status {
+  border-radius:0;
+  background:transparent;
+  color:var(--kf-ink);
+ }
+}
+@media screen and (min-width:769px) {
+ body:has(.collection-ledger,.collection-query-workspace) #app>.sidebar {
+  background:var(--kf-command);
+  border-color:var(--kf-line);
+ }
+ body:has(.collection-ledger,.collection-query-workspace) #app>.sidebar .nav-group-toggle {
+  color:var(--kf-ink);
+  border-radius:0;
+ }
+ body:has(.collection-ledger,.collection-query-workspace) #app>.sidebar .nav-group-toggle[aria-expanded=true] {
+  background:var(--kf-grid);
+  box-shadow:inset 0 -2px #2776d1;
+ }
+ body:has(.collection-ledger,.collection-query-workspace) #app>.sidebar .sidebar-sections:not([hidden]) {
+  background:var(--kf-paper);
+  border-color:var(--kf-line);
+ }
+ body:has(.collection-ledger,.collection-query-workspace) #app>.sidebar .ribbon-command-group {
+  border-color:var(--kf-line);
+ }
+ body:has(.collection-ledger,.collection-query-workspace) #app>.sidebar .ribbon-group-label {
+  color:var(--kf-ink);
+ }
+}
