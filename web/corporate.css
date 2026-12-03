@@ -678,3 +678,88 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
  #app > .app-main > .topbar .app-quick-search button { min-height: 44px; }
  #app > .app-main > .topbar #global-search { font-size: 16px; }
 }
+
+/* Acompanhamento de acordos e integração bancária. */
+@media screen {
+ .agreement-workbench {
+  display:grid;
+  grid-template-columns:minmax(145px, 190px) minmax(0, 1fr);
+  gap:clamp(12px, 2vw, 24px);
+ }
+ .agreement-shortcuts {
+  display:grid;
+  align-content:start;
+  gap:8px;
+  padding:12px;
+  background:var(--work-bar);
+  border:1px solid var(--work-rule);
+  border-radius:8px;
+ }
+ .agreement-shortcuts h2 {font-size:15px}
+ .agreement-shortcuts a {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:40px;
+  padding:7px 9px;
+  color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--work-rule);
+  border-radius:5px;
+  text-decoration:none;
+ }
+ .agreement-shortcuts a:hover {background:var(--work-hover)}
+ .agreement-shortcuts .icon {flex:none;width:18px;height:18px}
+ .agreement-flow {
+  display:grid;
+  justify-items:stretch;
+  gap:20px;
+  min-width:0;
+  padding:clamp(12px, 2vw, 22px);
+  background:var(--work-row);
+  border:1px solid var(--work-rule);
+  border-radius:8px;
+ }
+ .agreement-step {
+  position:relative;
+  min-width:0;
+  padding:14px;
+  background:var(--surface);
+  border:1px solid var(--work-rule);
+  border-radius:8px;
+ }
+ .agreement-step + .agreement-step::before {
+  content:'';
+  position:absolute;
+  inset:-21px auto auto 24px;
+  height:20px;
+  border-inline-start:2px solid var(--work-focus);
+ }
+ .agreement-step h3 {margin:0 0 10px}
+ .agreement-step .report-tools {margin:0}
+ .bank-workbench {padding:0;overflow:hidden}
+ .bank-workbench-heading {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:14px 16px;
+  background:var(--work-bar);
+  border-bottom:1px solid var(--work-rule);
+ }
+ .bank-workbench-heading :is(h2,p) {margin:0}
+ #content .bank-workbench-heading .toolbar {margin:0;padding:0;border:0}
+ .bank-workbench-content {display:grid;gap:14px;padding:16px;min-width:0}
+ .bank-workbench-block {min-width:0;border:1px solid var(--work-rule);border-radius:7px;overflow:hidden}
+ .bank-workbench-block h3 {margin:0;padding:10px 12px}
+ #content .bank-workbench-block .table-wrap {margin:0;border:0;border-radius:0}
+ .bank-workbench-note {margin:0;padding:10px 12px;border-inline-start:3px solid var(--work-focus);background:var(--work-row)}
+}
+@media screen and (max-width:760px) {
+ .agreement-workbench {grid-template-columns:minmax(0,1fr)}
+ .agreement-shortcuts {display:flex;flex-wrap:wrap;align-items:center}
+ .agreement-shortcuts h2 {flex-basis:100%}
+ .agreement-step .report-tools > label {flex:1 1 135px}
+ .agreement-step .report-tools :is(input,select) {width:100%}
+}

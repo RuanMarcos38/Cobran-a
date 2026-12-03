@@ -5,7 +5,7 @@ import {installDatePickers} from './date-picker.mjs';
 import {navigationGroups,navigationLocation,routeHash,parseRoute,ribbonGroups} from './navigation.mjs';
 import {openNegotiation,openJointNegotiation} from './negotiation.mjs';
 import {renderAttendance} from './attendance.mjs';
-import {renderCompanyBank} from './company-bank.mjs';
+import {renderCompanyBank} from './company-bank.mjs?v=20261203-fluxos';
 import {companyForm,companyAutocomplete,consumeCompanyDraft,validateCreditorCharges,bindCreditorForm} from './company.mjs';
 import {installPasswordControls} from './passwords.mjs';
 import {installWindowControls} from './window-controls.mjs';
@@ -17,7 +17,7 @@ import {openDocumentImport} from './document-import.mjs';
 import {applyTheme} from './theme.mjs';
 import * as api from './api.mjs';
 import {renderSector} from './crm.mjs';
-import {renderFinance,financeSections} from './finance.mjs';
+import {renderFinance,financeSections} from './finance.mjs?v=20261203-fluxos';
 import {brl,csv,installments,parseCsv} from './money.mjs';
 const $=s=>document.querySelector(s);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -316,8 +316,15 @@ function renderAgreementRegister(rows,status){
    </div></td></tr>`).join('')}
   </tbody></table></div>
  </details>`).join('');
- $('#content').innerHTML=`<section class="panel collection-directory">
-  <h2>Títulos vinculados a acordos</h2>
+ $('#content').innerHTML=`<section class="panel collection-directory agreement-workbench">
+  <aside class="agreement-shortcuts" aria-label="Atalhos de cobrança">
+   <h2>Atalhos</h2>
+   ${[['Processo','Cobrança','Cobranças e acordos','file'],['Processo','Agenda da cobrança','Agenda de cobrança','calendar'],['Processo','WhatsApp da cobrança','WhatsApp','messages'],['Atendimento','Central de atendimento','E-mail de atendimento','mail']].filter(([module,section])=>visibleSections(module).includes(section)).map(([module,section,label,symbol])=>`<a href="${routeHash(module,section)}">${ribbonIcon({symbol})}<span>${esc(label)}</span></a>`).join('')}
+  </aside>
+  <div class="agreement-flow">
+  <h2>Acompanhamento de acordos</h2>
+  <section class="agreement-step" aria-labelledby="agreement-filter-heading">
+  <h3 id="agreement-filter-heading">Filtrar títulos</h3>
   <form id="agreement-register-filters" class="report-tools">
    ${field('debtor','Devedor','search',null,state.filters.debtor)}
    ${field('creditor_id','Credor','text',credits,state.filters.creditor_id)}
@@ -325,8 +332,13 @@ function renderAgreementRegister(rows,status){
    ${field('status','Situação','text',['Acordo formalizado','Acordo descumprido'],status)}
    <button class="primary" type="submit">Buscar</button>
   </form>
+  </section>
+  <section class="agreement-step" aria-labelledby="agreement-results-heading">
+  <h3 id="agreement-results-heading">Títulos vinculados a acordos</h3>
   ${results||'<p>Nenhum título encontrado para esses filtros.</p>'}
   <div class="totals"><span>${state.count} título(s)</span><div class="pager">${button('prev','Anterior','folder')}<span>Página ${state.page} de ${Math.max(1,Math.ceil(state.count/25))}</span>${button('next','Próxima','folder')}</div></div>
+  </section>
+  </div>
  </section>`;
  $('#agreement-register-filters').onsubmit=event=>{
   event.preventDefault();

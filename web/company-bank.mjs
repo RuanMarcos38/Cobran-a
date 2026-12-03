@@ -29,17 +29,16 @@ export async function renderCompanyBank(section,{api,modal,guard,notify},target)
  }
  const data=await api.rpc('bank_list');
  const accounts=data.accounts||[],integrations=data.integrations||[];
- target.innerHTML=`<div class="toolbar">${admin?actions('new-account','Cadastrar conta bancária')+actions('new-integration','Configurar integração bancária'):''}${actions('refresh','Atualizar')}</div>
-  <div class="panel"><h3>Contas e integração de boletos da empresa</h3>
-   <p>Cadastre a conta bancária da própria empresa, informe convênio, carteira e dados de integração. A preparação não cria nem registra boletos automaticamente. É necessária aprovação e homologação do banco antes da emissão real.</p>
+ target.innerHTML=`<section class="panel bank-workbench"><header class="bank-workbench-heading"><div><h2>Contas e integração de boletos</h2><p>Confira a conta, o convênio e a situação da homologação bancária.</p></div><div class="toolbar">${admin?actions('new-account','Cadastrar conta bancária')+actions('new-integration','Configurar integração bancária'):''}${actions('refresh','Atualizar')}</div></header>
+  <div class="bank-workbench-content"><section class="bank-workbench-block">
    <h3>Contas cadastradas</h3>
    <div class="table-wrap"><table><thead><tr><th>Conta</th><th>Banco</th><th>Agência / conta</th></tr></thead><tbody>
    ${accounts.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.bank)}</td><td>${esc(x.account_ref)}</td></tr>`).join('')||'<tr><td colspan="3">Cadastre a primeira conta na seção Conciliação bancária ou aqui.</td></tr>'}</tbody></table></div>
-   <h3>Configurações da API bancária</h3>
+   </section><section class="bank-workbench-block"><h3>Configurações da API bancária</h3>
    <div class="table-wrap"><table><thead><tr><th>Banco</th><th>Ambiente</th><th>Convênio</th><th>Credenciais</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
    ${integrations.map(b=>`<tr><td>${esc(b.bank_name)} (${esc(b.bank_code)})</td><td>${esc(b.environment)}</td><td>${esc(b.agreement||'—')}</td><td>${b.credential_configured?'Armazenadas com criptografia':'Não informadas'}</td><td>${esc(b.connection_status==='approved'?'Homologado':b.connection_status==='configured'?'Credenciais cadastradas; homologação pendente':'Aguardando homologação')}</td><td>${admin?actions('edit:'+b.id,'Editar')+(b.provider!=='manual'&&b.provider!=='outro'?actions('credential:'+b.id,'Credenciais')+actions('test:'+b.id,'Verificar prontidão'):''):''}</td></tr>`).join('')||'<tr><td colspan="6">Nenhuma integração bancária configurada.</td></tr>'}</tbody></table></div>
-   <p role="note"><strong>Proteção:</strong> nenhuma emissão bancária, liquidação ou baixa será executada por esta tela sem integração homologada. Nenhuma chave bancária fica exposta no navegador após salvar.</p>
-  </div>`;
+   </section><p class="bank-workbench-note" role="note"><strong>Proteção:</strong> nenhuma emissão bancária, liquidação ou baixa será executada por esta tela sem integração homologada. Nenhuma chave bancária fica exposta no navegador após salvar.</p>
+  </div></section>`;
  const bankForm=bank=>{if(!accounts.length)throw Error('Cadastre primeiro uma conta bancária.');
  const fields=select('account_id','Conta bancária',[{id:'',name:'Selecione'},...accounts.map(x=>({id:x.id,name:x.name+' · '+x.bank+' · '+x.account_ref}))],bank?.account_id||'')+
   select('provider','Banco / provedor',providers,bank?.provider||'manual')+
