@@ -3,6 +3,7 @@ const item=(module,section,label=section,icon='file',aliases=[])=>({module,secti
 const previousNavigation=[
  {label:'Negociação',icon:'file',items:[
   item('Processo','Cobrança','Cobranças e acordos','file',[['Processo','Processo']]),
+  item('Processo','Acordos gerados'),
   item('Processo','WhatsApp da cobrança'),item('Atendimento','Central de atendimento','E-mail de atendimento'),item('Processo','Agenda da cobrança','Agenda de cobrança','calendar')]},
  {label:'Relatórios',icon:'chart',items:[
   item('Relatórios','Acompanhamento do credor','Área do credor'),item('Relatórios','Painel gerencial'),item('Relatórios','Financeiro','Recebimentos, honorários e repasses','money',[['Financeiro','Recebimentos'],['Processo','Consulta de Recebimentos'],['Financeiro','Honorários e Repasses']]),
@@ -16,7 +17,7 @@ const previousNavigation=[
 ];
 const menuSections=[
  ['Painéis e relatórios','chart',['Dashboard Geral','Painel gerencial','Análise Gerencial','Resultado da Cobrança','Histórico do Processo']],
- ['Cobranças','file',['Cobrança','Agenda da cobrança','WhatsApp da cobrança','Central de atendimento']],
+ ['Cobranças','file',['Cobrança','Acordos gerados','Agenda da cobrança','WhatsApp da cobrança','Central de atendimento']],
  ['Carteiras','folder',['Carteiras de credores','Acompanhamento do credor','Distribuição automática','Títulos Cadastrados','Títulos Captados','Processos do Cliente — Totais']],
  ['Cadastros','user',['Credores / Clientes','Devedores','Minha empresa','Cadastros auxiliares','Usuários']],
  ['Financeiro','money',['Financeiro','Histórico dos clientes','Despesas','Contas a pagar','Contas a receber','Faturamento','Crédito','Conciliação bancária','Precificação e Honorários','Simulador financeiro','Fechamento mensal','Comissões comerciais']],
