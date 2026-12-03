@@ -47,6 +47,22 @@ try {
       console.error((await page.locator('body').innerText()).slice(0, 1500));
       throw error;
     });
+    const modules = page.getByRole('navigation', { name: 'Módulos', exact: true });
+    if (width > 768) {
+      const dashboard = await modules.getByRole('button', { name: 'Painéis e relatórios' }).boundingBox();
+      const collection = await modules.getByRole('button', { name: 'Cobranças', exact: true }).boundingBox();
+      assert.equal(dashboard.y, collection.y);
+      assert.ok(dashboard.x < collection.x);
+      await page.getByRole('button', { name: 'Recolher faixa de módulos' }).click();
+      await modules.waitFor({ state: 'hidden' });
+      await page.getByRole('button', { name: 'Abrir faixa de módulos' }).click();
+      await modules.waitFor();
+    } else {
+      await page.getByRole('button', { name: 'Abrir menu lateral' }).click();
+      await modules.waitFor();
+      await page.getByRole('button', { name: 'Fechar navegação' }).filter({ visible: true }).first().click();
+      await modules.waitFor({ state: 'hidden' });
+    }
     await page.getByRole('button', { name: 'Acordos gerados', exact: true }).click();
     await page.getByRole('heading', { name: 'Títulos vinculados a acordos' }).waitFor();
     const group = page.locator('.collection-agreement-panel');
