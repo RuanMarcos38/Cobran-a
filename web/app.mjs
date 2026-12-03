@@ -200,9 +200,12 @@ function renderProcesses(){
  const secondaryTabs=state.detail?[1,3,5].map(i=>tabButton(tabs[i],i)).join(''):'';
  const canOpenPortfolio=debtor.creditor_id&&visibleSections('Processo').includes('Carteiras de credores');
  $('#content').innerHTML=`<section class="collection-workspace">
+  <div class="collection-work-tab"><span>Cobrança</span>${button('back-to-debtors','Fechar ficha de cobrança','close')}</div>
   <div class="collection-controls collection-command-bar" role="toolbar" aria-label="Ações da cobrança">
-   ${button('refresh','Recarregar','refresh')}${button('new','Novo processo','plus')}
-    ${['admin','master','supervisor','collector','finance'].includes(role)?button('simulate','Simular','file')+button('negotiate','Gerar acordo','money','primary'):''}
+   ${button('refresh','Recarregar','refresh')}${button('new','Novo processo','plus')}${button('print','Imprimir','file')}
+   ${['admin','master','supervisor','collector','finance'].includes(role)?button('simulate','Simular','file')+button('negotiate','Gerar acordo','money','primary'):''}
+   ${state.detail&&paymentRoles.includes(role)?button('payment','Pagamentos','money'):''}
+   ${state.detail&&['admin','master','supervisor','collector','finance'].includes(role)?button('status','Alterar situação','refresh'):''}
     <details class="collection-menu"><summary>Mais ações</summary><div>
      ${button('export','Exportar CSV','export')}
      ${['admin','master','supervisor'].includes(role)?button('import-photo-cheque','Importar cheque / dívida manual','file'):''}
@@ -220,8 +223,10 @@ function renderProcesses(){
   <header class="collection-head collection-debtor-summary">
    <div class="collection-identity">
     ${button('back-to-debtors','Voltar aos devedores','folder','collection-back')}
-    <h2>${esc(debtor.name)}${debtor.reference?' · Cadastro '+esc(debtor.reference):''}</h2>
-    ${debtor.creditorName?`<p>${esc(debtor.creditorName)} ${canOpenPortfolio?button('debtor-creditor-portfolio','Abrir carteira do credor','folder'):''}</p>`:''}
+    <div class="collection-identity-fields">
+     <div><span>Devedor</span><h2>${esc(debtor.name)}${debtor.reference?' · Cadastro '+esc(debtor.reference):''}</h2></div>
+     ${debtor.creditorName?`<div><span>Credor</span><p>${esc(debtor.creditorName)} ${canOpenPortfolio?button('debtor-creditor-portfolio','Abrir carteira do credor','folder'):''}</p></div>`:''}
+    </div>
    </div>
   </header>
   <div id="tab-content">${state.tab===0?`<div class="collection-list-tools"><details class="collection-filters"><summary>Filtrar títulos</summary>${filterHtml()}${button('search','Aplicar filtros','search','primary')}</details><div class="collection-selection"><span data-selection-count aria-live="polite">${state.selected.size} título(s) selecionado(s)</span>${button('select-results','Selecionar para negociar','file')}${button('unselect','Limpar seleção','file')}</div></div>${renderTable(processColumns,state.rows)}`:
@@ -574,7 +579,18 @@ async function action(id){if(id==='debtor-creditor-portfolio'&&state.activeDebto
 }
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 async function start(){++loadSequence;state=initialState();try{state.profile=await api.rpc('profile');}catch(e){if(!e.message.includes('sem vínculo ativo'))throw e;try{await api.claimAdmin();}catch{const member=await api.membership('claim');if(!member.ready){loginView();modal('Cadastrar minha empresa','<p>Este e-mail ainda não pertence a uma empresa. Para entrar em uma empresa existente, solicite autorização ao administrador. Ao cadastrar uma nova empresa, seus dados ficam isolados das demais.</p>'+input('name','Nome da nova empresa'),async data=>{await api.membership('create_company',data);await start();});return;}}state.profile=await api.rpc('profile');}state.lookups=await api.rpc('lookups');if(state.profile.role!=='creditor'&&visibleSections('Relatórios').includes('Dashboard Geral')){state.module='Relatórios';state.section='Dashboard Geral';}if(['creditor','commercial','commercial_manager'].includes(state.profile.role)){state.module=Object.keys(modules).find(m=>visibleSections(m).length)||'Processo';state.section=visibleSections(state.module)[0]||'Acesso pendente';if(state.profile.role==='creditor'&&clientAllowed('processes')){state.module='Relatórios';state.section='Acompanhamento do credor';}}const requested=parseRoute(window.location.hash);if(requested&&modules[requested.module]&&visibleSections(requested.module).includes(requested.section)){state.module=requested.module;state.section=requested.section;}shell();if(state.section==='Acesso pendente'){$('#content').innerHTML='<div class=panel>Seu administrador ainda não liberou consultas para este acesso.</div>';return;}await load();}
-document.addEventListener('keydown',e=>{if(e.key.match(/^F[5-9]$/)&&api.authenticated()){e.preventDefault();if(['commercial','commercial_manager'].includes(state.profile?.role)){if(e.key==='F5')guard(load);return;}const tab=Number(e.key.slice(1))-5;if(!tabAllowed(tab))return;state.module='Processo';state.section='Cobrança';state.tab=tab;shell();renderProcesses();}});
+document.addEventListener('keydown',event=>{
+ if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.defaultPrevented||$('dialog[open]')||!api.authenticated()||state.module!=='Processo'||!['Processo','Cobrança'].includes(state.section))return;
+ if(event.key==='F5'){
+  event.preventDefault();
+  if(state.activeDebtor)guard(()=>action('back-to-debtors'));
+  $('#debtor-directory-search')?.focus();
+  return;
+ }
+ const code={F6:7,F7:0,F8:8,F9:4}[event.key];
+ const tab=code===undefined?null:document.querySelector('.collection-navigation [data-tab="'+code+'"]');
+ if(tab){event.preventDefault();tab.click();}
+});
 window.addEventListener('hashchange',()=>{if(!api.authenticated()||!state.profile)return;const route=parseRoute(window.location.hash);if(!route||!modules[route.module]||!visibleSections(route.module).includes(route.section)){notify('Página indisponível para este perfil.');history.replaceState(null,'',routeHash(state.module,state.section));return;}if(route.module!==state.module||route.section!==state.section)guard(()=>navigate(route.module,route.section));});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('menu-open')){document.body.classList.remove('menu-open');const b=document.querySelector('[data-action=menu]');b?.setAttribute('aria-expanded','false');b?.focus();}});
 
