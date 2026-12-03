@@ -31,7 +31,7 @@ const clientPermissions=[['processes','Consultar processos'],['history','Consult
 const tabAllowed=i=>state.profile?.role!=='creditor'||(clientAllowed('processes')&&(![3,5].includes(i)||clientAllowed('history'))&&(i!==4||clientAllowed('documents')));
 const clientAllowed=k=>state.profile?.role!=='creditor'||state.profile.client_access?.[k]===true;
 function visibleSections(m){const role=state.profile?.role;if(m==='Atendimento')return ['admin','master','supervisor','collector','finance'].includes(role)?modules.Atendimento:[];if(['commercial','commercial_manager'].includes(role))return m==='Comercial'?modules.Comercial.filter(s=>s!=='Integração n8n'):[];if(m==='Comercial'&&!['admin','master'].includes(role))return [];if(role==='collector'&&m==='Processo')return ['Cobrança','WhatsApp da cobrança','Agenda da cobrança'];if(role==='collector'){if(m==='Cadastro')return ['Devedores'];if(m==='Processo')return ['Cobrança'];if(m==='Comercial')return ['Agendamentos'];if(m==='Relatórios')return modules[m].filter(s=>!['Financeiro','E-mail de Clientes','Clientes Inativos'].includes(s));return [];}if(role!=='creditor')return modules[m].filter(s=>s!=='Acompanhamento do credor'&&(s!=='WhatsApp da cobrança'||['admin','master','collector'].includes(role))&&(!pricingSections.includes(s)||['admin','master','finance','supervisor'].includes(role))&&(!financeSections.includes(s)||(s==='Integrações ERP'?['admin','master'].includes(role):['admin','master','finance'].includes(role)))&&(s!=='Usuários'||canManageUsers())&&(s!=='Despesas'||['admin','master','finance'].includes(role))&&(!['Regras de comissão','Distribuição automática','Integrações / API'].includes(s)||['admin','master'].includes(role))&&(!['Minha empresa'].includes(s)||['admin','master','finance'].includes(role)));if(m==='Processo')return clientAllowed('processes')?['Cobrança',...(clientAllowed('receipts')?['Consulta de Recebimentos']:[])]:clientAllowed('receipts')?['Consulta de Recebimentos']:[];if(m==='Relatórios')return clientAllowed('processes')?['Acompanhamento do credor',...(clientAllowed('reports')?modules[m].filter(s=>!['Dashboard Geral','Acompanhamento do credor','Financeiro','E-mail de Clientes','Clientes Inativos'].includes(s)&&(s!=='Histórico do Processo'||clientAllowed('history'))):[])]:[];return [];}
-const tabs=['Títulos','Credor','Processo','Histórico','Documentos','Ligações'];
+const tabs=['Títulos','Credor','Detalhes','Histórico','Documentos','Ligações','Acordos'];
 const financialModes=[{id:'none',name:'Sem juros'},{id:'monthly',name:'Juros simples mensais — mês de 30 dias'},{id:'daily',name:'Juros simples diários'}];
 const statuses=['Novo','Em análise','Aguardando contato','Em cobrança','Em negociação','Acordo formalizado','Aguardando pagamento','Parcialmente pago','Quitado','Acordo descumprido','Suspenso','Devolvido ao cliente','Encerrado'];
 const initialState=()=>({module:'Processo',section:'Cobrança',tab:0,page:1,sort:'created_at',direction:'desc',rows:[],count:0,total:0,selected:new Set(),filters:{},profile:null,detail:null,lookups:{},activeDebtor:null,debtorQuery:'',busy:false});
@@ -181,7 +181,8 @@ function renderProcesses(){
  if(!state.activeDebtor){renderDebtorDirectory();return;}
  const role=state.profile.role,debtor=state.activeDebtor;
  const tabButton=(label,i)=>tabAllowed(i)?`<button type="button" data-tab="${i}" aria-pressed="${state.tab===i}">${label}</button>`:'';
- const secondaryTabs=tabs.map((label,i)=>i!==0&&i!==2?tabButton(label,i):'').join('');
+ const mainTabs=state.detail?[0,2,6,4]:[0];
+ const secondaryTabs=state.detail?tabs.map((label,i)=>mainTabs.includes(i)?'':tabButton(label,i)).join(''):'';
  $('#content').innerHTML=`<section class="collection-workspace">
   <header class="collection-head">
    <div class="collection-identity">
@@ -203,8 +204,8 @@ function renderProcesses(){
    </div>
   </header>
   <nav class="collection-navigation" aria-label="Ficha de cobrança">
-   ${tabButton(tabs[0],0)}${tabButton(tabs[2],2)}
-   ${secondaryTabs?`<details class="collection-menu"><summary>${[0,2].includes(state.tab)?'Mais informações':esc(tabs[state.tab])}</summary><div>${secondaryTabs}</div></details>`:''}
+   ${mainTabs.map(i=>tabButton(tabs[i],i)).join('')}
+   ${secondaryTabs?`<details class="collection-menu"><summary>${mainTabs.includes(state.tab)?'Mais informações':esc(tabs[state.tab])}</summary><div>${secondaryTabs}</div></details>`:''}
    <details class="collection-contact"><summary>Dados do devedor</summary>${button('debtor-contact-card','Editar contatos e ver histórico','file')}<div id="debtor-context" aria-live="polite"></div></details>
   </nav>
   ${(['admin','master','supervisor','collector'].includes(role)||role==='creditor'&&state.profile.client_access?.history)?`<details class="collection-contact"><summary>Histórico de contatos</summary>${role==='creditor'?'':button('debtor-event-add','Registrar contato','plus')}<div data-debtor-events><p>Carregando histórico…</p></div></details>`:''}
@@ -217,7 +218,8 @@ function renderProcesses(){
 const emailTools=()=>({api,modal,notify,guard,refresh:async()=>{if(state.detail)state.detail=await api.rpc('detail',{id:state.detail.process.id});}});
 function renderDetail(){if(!state.detail)return '<div class="empty"><strong>Abra um título na lista para ver os detalhes do processo.</strong></div>';const d=state.detail;
   if(state.tab===1)return `<div class="panel"><h3>Cliente credor</h3>${details(d.creditor)}${button('client-processes','Consultar carteira','search')}</div>`;
-  if(state.tab===2)return `<div class="panel"><h3>Processo ${esc(d.process.external_ref)}</h3>${financialSummary(d.financial)}<details class="collection-disclosure"><summary>Dados do processo</summary>${details(d.process)}</details><details class="collection-disclosure"><summary>Ações do processo</summary><div class="toolbar">${['admin','master','supervisor','collector','finance'].includes(state.profile.role)?button('email-send','Enviar cobrança por email','file')+button('email-history','Histórico de emails','file'):''}${button('contract','Regra do contrato','file')}${['admin','master'].includes(state.profile.role)?button('title-grace','Carência do título','file'):''}${button('status','Alterar situação','refresh')}${button('history','Registrar atendimento','plus')}${button('agreement','Gerar acordo','money')}${button('payment','Registrar recebimento','money')}${button('document','Adicionar documento','file')}${button('receipts','Recebimentos / estorno','money')}</div></details><details class="collection-disclosure collection-agreement-panel" data-title-agreements ${d.agreements.length?'open':''}><summary>Acordos e parcelas</summary>${details(d.agreements)}${['admin','master','supervisor','collector','finance'].includes(state.profile.role)?d.agreements.map(a=>button('agreement-statement:'+a.id,'Demonstrativo do acordo '+a.id,'file')).join(''):''}<h3>Parcelas</h3>${plainTable(d.installments)}</details></div>`;
+  if(state.tab===2)return `<div class="panel"><h3>Processo ${esc(d.process.external_ref)}</h3>${financialSummary(d.financial)}<details class="collection-disclosure"><summary>Dados do processo</summary>${details(d.process)}</details><details class="collection-disclosure"><summary>Ações do processo</summary><div class="toolbar">${['admin','master','supervisor','collector','finance'].includes(state.profile.role)?button('email-send','Enviar cobrança por email','file')+button('email-history','Histórico de emails','file'):''}${button('contract','Regra do contrato','file')}${['admin','master'].includes(state.profile.role)?button('title-grace','Carência do título','file'):''}${button('status','Alterar situação','refresh')}${button('history','Registrar atendimento','plus')}${button('agreement','Gerar acordo','money')}${button('payment','Registrar recebimento','money')}${button('document','Adicionar documento','file')}${button('receipts','Recebimentos / estorno','money')}</div></details></div>`;
+  if(state.tab===6)return `<section class="panel collection-agreement-panel" data-title-agreements><h3>Acordos e parcelas · ${esc(d.process.external_ref)}</h3>${details(d.agreements)}${['admin','master','supervisor','collector','finance'].includes(state.profile.role)?d.agreements.map(a=>button('agreement-statement:'+a.id,'Demonstrativo do acordo '+a.id,'file')).join(''):''}<h3>Parcelas</h3>${plainTable(d.installments)}</section>`;
   if(state.tab===4)return `<div class="panel">${button('document','Adicionar documento','plus')}<div class="history">${d.documents.map(r=>`<article><strong>${esc(r.name)}</strong> ${button('download:'+r.id,'Baixar','export')}<small>${esc(r.created_at)}</small></article>`).join('')||'Nenhum documento anexado.'}</div></div>`;
   const logs=state.tab===5?d.history.filter(x=>x.channel==='voice'):d.history;
   return `<div class="panel">${button('history','Registrar contato','plus')}<div class="history">${logs.map(r=>`<article><strong>${esc(r.subject||r.channel)}</strong><small>${esc(r.created_at)} · ${esc(r.operator_name||'Sistema')}</small><p>${esc(r.content)}</p></article>`).join('')||'Nenhum atendimento registrado.'}</div></div>`;
@@ -377,9 +379,10 @@ async function action(id){if(id==='debtor-event-add'&&state.activeDebtor)return 
 
  if(id.startsWith('view-title-agreement:')){
   if(!agreementRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
-  await openRecord(id.slice('view-title-agreement:'.length));
-  const agreements=$('[data-title-agreements]');
-  if(agreements){agreements.open=true;agreements.querySelector('summary').focus();}
+  state.detail=await api.rpc('detail',{id:id.slice('view-title-agreement:'.length)});
+  state.tab=6;
+  renderProcesses();
+  $('[data-tab="6"]')?.focus();
   return;
  }
 
