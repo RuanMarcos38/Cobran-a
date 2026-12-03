@@ -138,9 +138,9 @@ function renderDebtorDirectory(){
  const counts=new Map();
  for(const row of debtors)counts.set(nameKey(row),(counts.get(nameKey(row))||0)+1);
  for(const row of debtors)if(counts.get(nameKey(row))>1)row.reference=row.id.slice(-8).toUpperCase();
- target.innerHTML=`<section class="panel collection-directory">
+ target.innerHTML=`<section class="panel collection-directory collection-query-workspace">
   <header class="collection-directory-header">
-   <h2>Devedores</h2>
+   <h2>Pesquisa de cobrança (F5)</h2>
    <div class="collection-controls">
     ${agreementRoles.includes(state.profile.role)?button('open-agreement-register','Acordos gerados','file','primary'):''}
     ${button('new','Novo processo','plus')}
@@ -150,7 +150,10 @@ function renderDebtorDirectory(){
     </div></details>
    </div>
   </header>
-  <label class="field collection-directory-search"><span>Buscar devedor ou credor</span><input id="debtor-directory-search" type="search" value="${esc(state.debtorQuery)}"></label>
+  <form class="collection-directory-search" role="search">
+   <label class="field"><span>Devedor ou credor</span><input id="debtor-directory-search" type="search" value="${esc(state.debtorQuery)}"></label>
+   <button type="submit" class="primary">${icon('search')} Buscar</button>
+  </form>
   <div id="debtor-directory-results"></div>
  </section>`;
  const search=$('#debtor-directory-search');
@@ -164,6 +167,7 @@ function renderDebtorDirectory(){
  };
  bindActions();
  search.addEventListener('input',render);
+ search.form.onsubmit=event=>{event.preventDefault();render();};
  results.addEventListener('click',event=>{
   const button=event.target.closest('[data-open-debtor]');
   const debtor=button&&debtors.find(row=>row.id===button.dataset.openDebtor);
@@ -178,7 +182,7 @@ function filterHtml(){const f=state.filters;const opts=kind=>[{id:'',name:'Todos
 const agreementRoles=['admin','master','supervisor','collector','finance'];
 const paymentRoles=['admin','master','finance'];
 const titleHasAgreement=row=>row.app_status==='Acordo formalizado';
-const processColumns=[['external_ref','Título'],['due_date','Vencimento'],['original_amount','Valor original'],['current_amount','Saldo atual'],['app_status','Situação'],['collector_name','Cobrador']];
+const processColumns=[['external_ref','Título'],['due_date','Dt. venc.'],['original_amount','Vl. título'],['current_amount','Saldo atual'],['app_status','Situação'],['collector_name','Cobrador']];
 function renderTable(columns,rows){const isProcess=columns===processColumns;return `<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="select-all" aria-label="Selecionar página"></th>${columns.map(([k,l])=>`<th>${isProcess&&['due_date','original_amount'].includes(k)?esc(l):`<button data-sort="${k}">${esc(l)}${state.sort===k?(state.direction==='asc'?' ↑':' ↓'):''}</button>`}</th>`).join('')}${columns===processColumns&&['admin','master','supervisor','collector','finance'].includes(state.profile.role)?'<th>Negociação</th>':''}</tr></thead>${rows.length?`<tbody>${rows.map(r=>`<tr data-row="${r.id}" class="${state.selected.has(r.id)?'selected':''}"><td><input type="checkbox" data-check="${r.id}" aria-label="Selecionar ${esc(r.external_ref||r.name||r.id)}" ${state.selected.has(r.id)?'checked':''}></td>${columns.map(([k])=>`<td>${isProcess&&k==='external_ref'?`<button class="collection-title-link" data-action="open-title:${esc(r.id)}">${esc(r.external_ref)}</button>`:isProcess&&k==='app_status'?'<span class="collection-status'+(titleHasAgreement(r)?' collection-status-agreement':'')+'">'+esc(r[k])+'</span>':esc(isProcess&&k==='due_date'?(r[k]?String(r[k]).slice(0,10).split('-').reverse().join('/'):'—'):k.includes('amount')?brl(r[k]):k.endsWith('_at')&&r[k]?new Intl.DateTimeFormat('pt-BR').format(new Date(r[k])):k==='role'?(roleNames[r[k]]||r[k]):['amount','fee_amount','original_amount','current_amount','saldo','valor_original'].includes(k)?brl(r[k]):typeof r[k]==='boolean'?(r[k]?'Sim':'Não'):r[k])}</td>`).join('')}${columns===processColumns&&['admin','master','supervisor','collector','finance'].includes(state.profile.role)?`<td>${titleHasAgreement(r)?button("view-title-agreement:"+r.id,"Ver acordo","file"):button("simulate:"+r.id,"Simular","file","negotiate-row")}</td>`:''}</tr>`).join('')}</tbody>`:`<tbody><tr><td colspan="${columns.length+1}"><div class="empty">${icon('search')}<strong>Nenhum registro encontrado</strong>${isProcess?'Confira os filtros do devedor para ampliar a consulta.':'Utilize os filtros e clique em Consultar.'}</div></td></tr></tbody>`}</table><div class="totals"><span>${state.count} registros ${state.total!==null?'│ '+brl(state.total):''}</span><div class="pager">${button('prev','Anterior','folder')}<span>Página ${state.page} de ${Math.max(1,Math.ceil(state.count/25))}</span>${button('next','Próxima','folder')}</div></div></div>`;}
 function bindTable(){if($('#include-removed'))$('#include-removed').onchange=e=>{state.filters.include_removed=e.target.checked;state.selected.clear();guard(load);};document.querySelectorAll('[data-row]').forEach(tr=>tr.onclick=e=>{if(e.target.closest('input,button'))return;guard(()=>openRecord(tr.dataset.row));});document.querySelectorAll('[data-check]').forEach(c=>c.onchange=()=>{c.checked?state.selected.add(c.dataset.check):state.selected.delete(c.dataset.check);c.closest('tr').classList.toggle('selected',c.checked);if($('[data-selection-count]'))$('[data-selection-count]').textContent=state.selected.size+' título(s) selecionado(s)';if($('#debtor-context'))refreshDebtorContext();});if($('#select-all'))$('#select-all').onchange=e=>{document.querySelectorAll('[data-check]').forEach(c=>{c.checked=e.target.checked;c.onchange();});};document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{state.direction=state.sort===b.dataset.sort&&state.direction==='asc'?'desc':'asc';state.sort=b.dataset.sort;guard(load);});bindActions();}
 const debtorContextLoader=createDebtorContextLoader(ids=>api.debtorContext(ids),(data,status)=>{const panel=$('#debtor-context');if(panel)panel.innerHTML=debtorContextMarkup(data,status);});
@@ -242,7 +246,7 @@ function renderProcesses(){
  const mainTabs=[7,0,...(canReadHistory?[8]:[]),...(state.detail?[2,6,4,5]:[])];
  const secondaryTabs=state.detail?[1,3].map(i=>tabButton(tabs[i],i)).join(''):'';
  const canOpenPortfolio=debtor.creditor_id&&visibleSections('Processo').includes('Carteiras de credores');
- $('#content').innerHTML=`<section class="collection-workspace">
+ $('#content').innerHTML=`<section class="collection-workspace collection-ledger">
   <div class="collection-work-tab"><span>Cobrança</span>${button('back-to-debtors','Fechar ficha de cobrança','close')}</div>
   <div class="collection-controls collection-command-bar" role="toolbar" aria-label="Ações da cobrança">
    ${button('refresh','Recarregar','refresh')}${button('new','Novo processo','plus')}${button('print','Imprimir','file')}
@@ -256,8 +260,8 @@ function renderProcesses(){
      ${['admin','master'].includes(role)?button('email-config','Configurar e-mail','file'):''}
      ${button('distribute','Distribuir empresa','user')}
      ${['admin','master'].includes(role)?button('bulk-delete','Excluir títulos em massa','close','danger'):''}
-     ${button('close','Fechar','close')}
-    </div></details>
+     </div></details>
+    ${button('back-to-debtors','Fechar ficha','close')}
    </div>
   <nav class="collection-navigation" aria-label="Ficha de cobrança">
    ${button('back-to-debtors','Pesquisa (F5)','search')}
@@ -273,11 +277,24 @@ function renderProcesses(){
     </div>
    </div>
   </header>
-  <div id="tab-content">${state.tab===0?`<div class="collection-list-tools"><details class="collection-filters"><summary>Filtrar títulos</summary>${filterHtml()}${button('search','Aplicar filtros','search','primary')}</details><div class="collection-selection"><span data-selection-count aria-live="polite">${state.selected.size} título(s) selecionado(s)</span>${button('select-results','Selecionar para negociar','file')}${button('unselect','Limpar seleção','file')}</div></div>${renderTable(processColumns,state.rows)}`:
+  <div id="tab-content">${state.tab===0?`<div class="collection-list-tools">
+   <form class="collection-quick-title" id="collection-quick-title" role="search">
+    ${field('process','Título','search',null,state.filters.process)}
+    ${field('scope','Exibir títulos','text',['Abertos','Todos','Encerrados','Suspensos'],state.filters.scope||'Abertos')}
+    <button type="submit" class="primary">${icon('search')} Consultar</button>
+   </form><details class="collection-filters"><summary>Filtrar títulos</summary>${filterHtml()}${button('search','Aplicar filtros','search','primary')}</details><div class="collection-selection"><span data-selection-count aria-live="polite">${state.selected.size} título(s) selecionado(s)</span>${button('select-results','Selecionar para negociar','file')}${button('unselect','Limpar seleção','file')}</div></div>${renderTable(processColumns,state.rows)}`:
    state.tab===7?`<section class="panel"><h3>Cadastro do devedor</h3>${button('debtor-contact-card','Editar contatos','file')}<div id="debtor-context" aria-live="polite"></div></section>`:
    state.tab===8&&canReadHistory?`<section class="panel"><h3>Histórico de contatos</h3>${role==='creditor'?'':button('debtor-event-add','Registrar contato','plus')}<div data-debtor-events><p>Carregando histórico…</p></div></section>`:renderDetail()}</div>
  </section>`;
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{state.tab=Number(b.dataset.tab);renderProcesses();});
+ const quickTitle=$('#collection-quick-title');
+ if(quickTitle)quickTitle.onsubmit=event=>{
+  event.preventDefault();
+  state.filters={...state.filters,...Object.fromEntries(new FormData(quickTitle))};
+  state.selected.clear();
+  state.page=1;
+  guard(load);
+ };
  if($('#filters'))$('#filters').onsubmit=e=>{e.preventDefault();guard(()=>action('search'));};
  bindTable();bindDetail();bindLookups();refreshDebtorContext();mountDebtorEvents(debtor);
 }

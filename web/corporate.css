@@ -874,3 +874,50 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
  .debt-register td:nth-child(4) {white-space:nowrap}
  .debt-pagination {padding-inline:12px;border-top:1px solid var(--work-rule);justify-content:flex-end}
 }
+
+/* Ficha operacional R&R: comandos, identificação e grade de títulos. */
+@media screen {
+ #content .collection-query-workspace {padding:0;overflow:hidden;border-radius:5px}
+ .collection-query-workspace .collection-directory-header {
+  padding:8px 12px;background:var(--work-header);border-bottom:1px solid var(--work-rule);
+ }
+ .collection-query-workspace .collection-directory-header h2 {font-size:16px}
+ .collection-query-workspace .collection-directory-search {
+  display:flex;align-items:end;flex-wrap:wrap;gap:8px;max-width:620px;margin:9px 12px;
+ }
+ .collection-query-workspace .collection-directory-search .field {flex:1 1 230px;min-width:0}
+ .collection-query-workspace .collection-directory-search :is(input,button) {min-height:34px}
+ .collection-query-workspace .table-wrap {border-radius:0;border-inline:0}
+ .collection-ledger {
+  border:1px solid var(--work-rule);
+  background:var(--work-row);
+ }
+ .collection-ledger .collection-work-tab {margin:0;border:0;border-inline-end:1px solid var(--work-rule);background:var(--work-header);color:var(--ink)}
+ .collection-ledger .collection-command-bar {background:var(--work-bar);border-radius:0}
+ .collection-ledger .collection-command-bar>button {white-space:nowrap}
+ .collection-ledger .collection-navigation {padding:7px 10px 0;margin:0}
+ .collection-ledger .collection-navigation>button {font-size:12px}
+ .collection-ledger .collection-debtor-summary {padding:7px 12px}
+ .collection-ledger .collection-identity .collection-back {display:none}
+ .collection-ledger .collection-identity-fields>div>span {font-weight:650}
+ .collection-ledger .collection-debtor-summary .collection-identity-fields :is(h2,p) {
+  display:flex;align-items:center;gap:5px;margin:0;padding:2px 7px;min-height:28px;
+  background:var(--surface);font-size:13px;
+ }
+ .collection-ledger>#tab-content {padding:0 10px 8px}
+ .collection-ledger .collection-list-tools {align-items:end;padding:6px 0;margin:0;gap:7px}
+ .collection-quick-title {display:flex;align-items:end;flex-wrap:wrap;gap:6px}
+ .collection-quick-title .field {min-width:110px;margin:0}
+ .collection-quick-title :is(input,select,button) {min-height:31px;padding:4px 7px}
+ #content .collection-ledger #tab-content>.table-wrap {
+  margin:0;border-radius:0;overflow-x:auto;background:var(--surface);
+ }
+ #content .collection-ledger #tab-content>.table-wrap table {min-width:760px}
+ #content .collection-ledger #tab-content>.table-wrap :is(th,td) {
+  padding:4px 7px;border-inline-end:1px solid var(--work-rule);
+ }
+ #content .collection-ledger #tab-content>.table-wrap thead th {background:var(--work-header);color:var(--ink)}
+ .collection-ledger .collection-title-link {min-height:26px;padding:2px 4px;overflow-wrap:anywhere;white-space:normal}
+ .collection-ledger .table-wrap :is(td,th):is(:nth-child(4),:nth-child(5)) {text-align:right;font-variant-numeric:tabular-nums}
+ .collection-ledger .table-wrap .totals {background:var(--work-bar);padding:4px 8px;border-top:1px solid var(--work-rule)}
+}
