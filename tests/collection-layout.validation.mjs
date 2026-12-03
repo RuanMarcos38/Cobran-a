@@ -53,7 +53,7 @@ try {
     const previousPayments = payments.length;
     await payment.getByLabel('Valor recebido').fill('10.50');
     await payment.getByLabel('Referência única da transação').fill('QA-' + width);
-    await payment.getByLabel('Data do recebimento').fill('2026-12-01');
+    await payment.getByRole('textbox', { name: 'Data do recebimento', exact: true }).fill('01/12/2026');
     await payment.getByLabel('Descrição / comprovação').fill('Comprovante simulado');
     await payment.getByRole('button', { name: 'Salvar', exact: true }).click();
     await payment.waitFor({ state: 'hidden' });
