@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => sessionStorage.setItem('cobranca_session', JSON.stringify({ access_token: 'fixture', expires_at: Date.now() / 1000 + 3600, user: { email: 'qa@example.invalid' } })));
+  const profile = { role: 'admin', name: 'Operador', tenant_name: 'R&R' };
+  const creditor = { id: 'creditor', name: 'Credor de teste' };
+  const debtor = { id: 'debtor', creditor_id: creditor.id, name: 'Devedor de teste' };
+  const base = { creditor_id: creditor.id, debtor_id: debtor.id, current_amount: 100 };
+  const open = { ...base, id: 'open', external_ref: 'QA-01', app_status: 'Novo' };
+  const formalized = { ...base, id: 'formalized', external_ref: 'QA-02', app_status: 'Acordo formalizado' };
+  await page.route('**/config', route => route.fulfill({ json: { url: 'http://127.0.0.1:8765', key: 'fixture' } }));
+  await page.route('**/rest/v1/rpc/**', route => {
+    const action = route.request().postDataJSON()?.action;
+    const fixtures = {
+      profile, lookups: { debtors: [debtor], creditors: [creditor] },
+      processes: { rows: [open, formalized], count: 2 },
+      detail: { process: formalized, agreements: [{ id: 'agreement', total_amount: 100, installments: 1, status: 'active' }], installments: [], documents: [], history: [] },
+      debtor_contact_events: { debtor_contacts: { rows: [], attempts: 0, effective: 0 } },
+    };
+    return route.fulfill({ json: fixtures[action] ?? {} });
+  });
+  for (const width of [1366, 390]) {
+    await page.setViewportSize({ width, height: 820 });
+    await page.goto('http://127.0.0.1:8765/#/Processo/Cobran%C3%A7a');
+    await page.getByRole('heading', { name: 'Devedores', exact: true }).waitFor();
+    const search = page.getByRole('searchbox', { name: 'Buscar devedor ou credor' });
+    await search.fill('inexistente');
+    await page.getByText('Nenhum devedor encontrado.').waitFor();
+    await search.fill('Credor de teste');
+    await page.getByRole('button', { name: 'Devedor de teste' }).click();
+    await page.getByRole('button', { name: 'Selecionar para negociar' }).click();
+    await page.getByText('1 título(s) selecionado(s)', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('checkbox', { name: 'Selecionar QA-02' }).isChecked(), false);
+    await page.getByRole('button', { name: 'Ver acordo', exact: true }).click();
+    await page.getByRole('button', { name: 'Demonstrativo do acordo agreement' }).waitFor();
+    assert.equal(await page.locator('[data-title-agreements]').getAttribute('open'), '');
+    await page.screenshot({ path: 'layout-' + width + '.png' });
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}
