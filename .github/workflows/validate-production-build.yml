@@ -12,7 +12,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: npx playwright-core install --with-deps chromium
+      - run: google-chrome --version
       - run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory web &
           for attempt in {1..10}; do
