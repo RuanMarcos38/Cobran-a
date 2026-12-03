@@ -4,8 +4,10 @@ import { chromium } from 'playwright-core';
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
   const page = await browser.newPage();
+  page.setDefaultTimeout(8000);
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text()); });
+  page.on('pageerror', error => (errors.push(error.message), console.error(error.message)));
   await page.addInitScript(() => sessionStorage.setItem('cobranca_session', JSON.stringify({ access_token: 'fixture', expires_at: Date.now() / 1000 + 3600, user: { email: 'qa@example.invalid' } })));
   const profile = { role: 'admin', name: 'Operador', tenant_name: 'R&R' };
   const creditor = { id: 'creditor', name: 'Credor de teste' };
@@ -27,7 +29,10 @@ try {
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 820 });
     await page.goto('http://127.0.0.1:8765/#/Processo/Cobran%C3%A7a');
-    await page.getByRole('heading', { name: 'Devedores', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Devedores', exact: true }).waitFor().catch(async error => {
+      console.error((await page.locator('body').innerText()).slice(0, 1500));
+      throw error;
+    });
     const search = page.getByRole('searchbox', { name: 'Buscar devedor ou credor' });
     await search.fill('inexistente');
     await page.getByText('Nenhum devedor encontrado.').waitFor();
