@@ -84,8 +84,8 @@ try {
     const wallet = page.getByRole('combobox', { name: 'Carteira do credor' });
     await page.getByRole('button', { name: 'Consultar processos desta carteira' }).waitFor();
     assert.equal(await wallet.inputValue(), creditor.id);
-    await page.getByRole('button', { name: 'Consultar processos desta carteira' }).click();
-    await page.getByRole('button', { name: 'Devedor de teste' }).click();
+    await page.getByRole('row').filter({ hasText: 'QA-02' }).getByRole('button', { name: 'Devedor de teste' }).click();
+    await page.getByRole('heading', { name: 'Devedor de teste', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Selecionar para negociar' }).click();
     await page.getByText('1 título(s) selecionado(s)', { exact: true }).waitFor();
     assert.equal(await page.getByRole('checkbox', { name: 'Selecionar QA-02' }).isChecked(), false);
