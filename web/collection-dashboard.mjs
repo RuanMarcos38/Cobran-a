@@ -31,7 +31,7 @@ function add(group,key,amount){
 export function summarizeCollection(rows,filters={},asOf=businessDate()){
  const status=new Map(),collectors=new Map(),aging=new Map(),months=new Map(),creditors=new Set(),debtors=new Set();
  for(const label of agingLabels)aging.set(label,{label,titles:0,balance:0});
- let titles=0,balance=0,original=0,missingOriginal=0,overdue=0,negotiating=0,broken=0;
+ let titles=0,balance=0,original=0,missingOriginal=0,overdue=0,negotiating=0,broken=0,agreementBalance=0;
  for(const row of rows){
   const bucket=agingBucket(row,asOf);
   if(filters.debtor_id&&row.debtor_id!==filters.debtor_id||filters.aging&&filters.aging!==bucket)continue;
@@ -40,6 +40,7 @@ export function summarizeCollection(rows,filters={},asOf=businessDate()){
   if(row.original_amount==null)missingOriginal++;else original+=cents(row.original_amount);
   if(row.creditor_id)creditors.add(row.creditor_id);
   if(row.debtor_id)debtors.add(row.debtor_id);
+  if(row.app_status==='Acordo formalizado')agreementBalance+=amount;
   if(row.app_status==='Em negociação')negotiating++;
   if(row.app_status==='Acordo descumprido')broken++;
   if(amount>0&&bucket!==agingLabels[0]&&bucket!==agingLabels[5]&&!['Quitado','Encerrado','Devolvido ao cliente'].includes(row.app_status)){
@@ -51,7 +52,7 @@ export function summarizeCollection(rows,filters={},asOf=businessDate()){
   const month=dateOnly(row.created_at).slice(0,7);
   if(/^\d{4}-\d{2}$/.test(month))add(months,month,amount);
  }
- return {titles,balance,original:missingOriginal?null:original,overdue,negotiating,broken,creditors:creditors.size,debtors:debtors.size,
+ return {titles,balance,original:missingOriginal?null:original,overdue,negotiating,broken,agreementBalance,creditors:creditors.size,debtors:debtors.size,
   status:[...status.values()].sort((a,b)=>b.titles-a.titles),aging:[...aging.values()],
   collectors:[...collectors.values()].sort((a,b)=>b.titles-a.titles),
   months:[...months.values()].sort((a,b)=>a.label.localeCompare(b.label)).slice(-12).map(row=>({...row,label:row.label.slice(5)+'/'+row.label.slice(0,4)}))};
@@ -133,7 +134,44 @@ function statusChart(rows){
   '<ul>'+visible.map((row,index)=>'<li><i class="status-color-'+index+'"></i><span>'+esc(row.label)+'</span><strong>'+row.titles+' <small>'+new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:1}).format(row.titles/total)+'</small></strong></li>').join('')+'</ul></div></section>';
 }
 
-export function renderCollectionDashboard({target,data,financial,filters,lookups,guard,apply,read}){
+
+function recoveryChart(receipts,filters){
+ const start='<section class="panel corporate-dashboard-panel executive-chart"><h3>Recuperação e honorários</h3>';
+ if(!Array.isArray(receipts))return start+'<p>Dados de recebimentos indisponíveis para esta consulta.</p></section>';
+ const months=new Map();
+ for(const row of receipts){
+  const month=dateOnly(row.paid_date).slice(0,7);
+  if(row.reversed||!/^\d{4}-\d{2}$/.test(month))continue;
+  const totals=months.get(month)||{recovered:0,fees:0};
+  totals.recovered+=cents(row.amount);
+  totals.fees+=cents(row.fee_amount);
+  months.set(month,totals);
+ }
+ const last=(filters.end||businessDate()).slice(0,7);
+ const end=Date.parse(last+'-01T00:00:00Z');
+ const first=(filters.start||'').slice(0,7);
+ const rows=Array.from({length:6},(_,index)=>{
+  const date=new Date(end);date.setUTCMonth(date.getUTCMonth()+index-5);
+  const key=date.toISOString().slice(0,7);
+  return {key,label:key.slice(5)+'/'+key.slice(0,4),...(months.get(key)||{recovered:0,fees:0})};
+ }).filter(row=>!first||row.key>=first);
+ const max=Math.max(1,...rows.flatMap(row=>[row.recovered,row.fees]));
+ const x=index=>rows.length===1?320:93+index*455/(rows.length-1);
+ const y=value=>135-105*value/max;
+ const axis=[0,1,2,3].map(index=>{
+  const value=Math.round(max*index/3),position=y(value);
+  return '<path class="executive-gridline" d="M93 '+position+'H548"/><text x="87" y="'+(position+4)+'" text-anchor="end">'+esc(amounts(value))+'</text>';
+ }).join('');
+ const series=[['recovered','Recuperado'],['fees','Honorários']];
+ const lines=series.map(([key,label])=>'<g class="executive-series-'+key+'"><polyline points="'+rows.map((row,index)=>x(index)+','+y(row[key])).join(' ')+'"/>'+
+  rows.map((row,index)=>'<circle cx="'+x(index)+'" cy="'+y(row[key])+'" r="4"><title>'+esc(row.label+' · '+label+': '+amounts(row[key]))+'</title></circle>').join('')+'</g>').join('');
+ const description=rows.map(row=>row.label+': recuperado '+amounts(row.recovered)+', honorários '+amounts(row.fees)).join('; ');
+ return start+'<p>'+(months.size?'Últimos seis meses do período · por data de pagamento':'Nenhum recebimento confirmado no período')+'</p><svg viewBox="0 0 570 165" role="img" aria-label="'+esc(description)+'">'+axis+lines+
+  rows.map((row,index)=>'<text x="'+x(index)+'" y="157" text-anchor="middle">'+esc(row.label)+'</text>').join('')+
+  '</svg><ul class="executive-recovery-legend"><li class="executive-series-recovered">Recuperado</li><li class="executive-series-fees">Honorários</li></ul></section>';
+}
+
+export function renderCollectionDashboard({target,data,financial,receipts,filters,lookups,guard,apply,read}){
  const debtors=(lookups.debtors||[]).filter(row=>!filters.creditor_id||row.creditor_id===filters.creditor_id);
  const titleOptions=debtors.map(row=>({id:row.id,name:row.name+' · '+((lookups.creditors||[]).find(c=>c.id===row.creditor_id)?.name||'')+' · '+row.id.slice(-6)}));
  const scopes=['Abertos','Todos','Encerrados','Suspensos'];
@@ -141,6 +179,9 @@ export function renderCollectionDashboard({target,data,financial,filters,lookups
   ['Carteira total',data.original==null?'—':amounts(data.original),'wallet','Valor original dos títulos no recorte'],
   ['Saldo atualizado',amounts(data.balance),'balance','Saldo dos títulos no recorte'],
   ['Total recuperado',financial?.recovered==null?'—':brl(financial.recovered),'chart','Recebimentos no período do relatório financeiro'],
+  ['Honorários gerados',financial?.fees==null?'—':brl(financial.fees),'chart','Honorários dos recebimentos no período'],
+  ['Valores a repassar',financial?.remittances==null?'—':brl(financial.remittances),'wallet','Recebimentos descontados os honorários'],
+  ['Saldo em acordos',amounts(data.agreementBalance),'agreement','Saldo atual dos títulos com acordo formalizado'],
   ['Saldo vencido',amounts(data.overdue),'balance','Saldo positivo de títulos vencidos no recorte'],
   ['Em negociação',data.negotiating,'agreement','Títulos em negociação no recorte'],
   ['Acordos descumpridos',data.broken,'agreement','Títulos com acordo descumprido no recorte'],
@@ -164,7 +205,7 @@ export function renderCollectionDashboard({target,data,financial,filters,lookups
   '<div data-dashboard-status><span role="status"></span> <button type="button" data-refresh-dashboard>Atualizar agora</button></div><div data-dashboard-results>'+(problem?'<p class="notice" role="status">'+esc(problem)+'</p>':
    '<div class="metrics executive-metrics">'+metrics.map(([label,value,icon,description])=>'<article class="metric executive-metric">'+
     metricIcon(icon)+'<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong><small>'+esc(description)+'</small></div></article>').join('')+'</div>'+
-   '<div class="executive-charts">'+portfolioChart(data.months)+statusChart(data.status)+breakdown('Saldo por faixa de atraso',data.aging,'balance',amounts)+breakdown('Títulos por cobrador',data.collectors.slice(0,4),'titles',String)+'</div>'+
+   '<div class="executive-charts">'+recoveryChart(receipts,filters)+portfolioChart(data.months)+statusChart(data.status)+breakdown('Saldo por faixa de atraso',data.aging,'balance',amounts)+breakdown('Títulos por cobrador',data.collectors.slice(0,4),'titles',String)+'</div>'+
    '<details class="panel executive-details"><summary>Detalhamento da carteira</summary><div class="corporate-dashboard-grid">'+
    breakdown('Títulos por situação',data.status,'titles',String)+
    breakdown('Títulos por cobrador',data.collectors,'titles',String)+'</div>'+
@@ -176,7 +217,7 @@ export function renderCollectionDashboard({target,data,financial,filters,lookups
  const results=root.querySelector('[data-dashboard-results]');
  const stamp=()=>new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'});
  let last=stamp(),pending=false;
- status.textContent=(data.changed||data.tooLarge?'Consulta incompleta':'Atualizado às '+last)+' · atualização automática a cada 30 s';
+ status.textContent=(data.changed||data.tooLarge?'Consulta incompleta':'Atualizado às '+last)+' · atualização automática a cada 10 s';
  refreshButton.hidden=!read;
  if(read){
   const refresh=async()=>{
@@ -197,7 +238,7 @@ export function renderCollectionDashboard({target,data,financial,filters,lookups
      if(details)details.open=Boolean(expanded);
     }
     last=stamp();
-    status.textContent='Atualizado às '+last+' · atualização automática a cada 30 s';
+    status.textContent='Atualizado às '+last+' · atualização automática a cada 10 s';
    }catch{
     status.textContent='Atualização indisponível · última consulta às '+last;
    }finally{
@@ -209,7 +250,7 @@ export function renderCollectionDashboard({target,data,financial,filters,lookups
   const timer=setInterval(()=>{
    if(!root.isConnected)clearInterval(timer);
    else if(document.visibilityState==='visible')void refresh();
-  },30000);
+  },10000);
  }
  const form=target.querySelector('form');
  form.elements.creditor_id.onchange=()=>{
