@@ -103,10 +103,11 @@ try {
     await page.getByText('Nenhum devedor encontrado.').waitFor();
     await search.fill('Credor de teste');
     await page.getByRole('button', { name: 'Devedor de teste' }).click();
-    await page.getByRole('button', { name: 'Cadastro', exact: true }).click();
+    await page.getByRole('toolbar', { name: 'Ações da cobrança' }).getByRole('button', { name: 'Imprimir', exact: true }).waitFor();
+    await page.keyboard.press('F6');
     await page.getByRole('heading', { name: 'Cadastro do devedor' }).waitFor();
     await page.getByText('000.000.000-00', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+    await page.keyboard.press('F8');
     await page.getByText('Nenhum contato registrado.').waitFor();
     await page.getByRole('button', { name: 'Abrir carteira do credor' }).click();
     const wallet = page.getByRole('combobox', { name: 'Carteira do credor' });
@@ -121,7 +122,7 @@ try {
     await page.getByRole('button', { name: 'Demonstrativo do acordo agreement' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Acordos', exact: true }).getAttribute('aria-pressed'), 'true');
     await page.getByRole('heading', { name: 'Acordos e parcelas · QA-02' }).waitFor();
-    await page.getByRole('button', { name: 'Documentos', exact: true }).click();
+    await page.keyboard.press('F9');
     await page.getByText('Nenhum documento anexado.').waitFor();
     await page.getByRole('button', { name: 'Acordos', exact: true }).click();
     await page.screenshot({ path: 'layout-' + width + '.png' });
