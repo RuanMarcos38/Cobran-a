@@ -516,3 +516,34 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
 @media screen and (max-width:768px){
  .collection-workspace .collection-identity-fields{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Faixa de comandos em colunas, com atalhos principais em destaque. */
+.ribbon-symbol{fill:none}
+@media screen and (min-width:769px){
+ #app>.sidebar>.sidebar-brand{
+  box-sizing:border-box;display:grid;height:36px;min-height:36px;max-height:36px;
+  grid-template-rows:1fr;align-content:center;grid-template-columns:1fr auto 1fr;
+ }
+ #app>.sidebar .ribbon-window-title{white-space:nowrap}
+ #app>.sidebar .sidebar-sections:not([hidden]){min-height:110px;padding:5px 12px;align-items:stretch}
+ #app>.sidebar .ribbon-command-group{padding-inline:10px}
+ #app>.sidebar .ribbon-command-links{
+  display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,minmax(25px,auto));
+  grid-auto-columns:max-content;align-items:start;gap:1px 8px;
+ }
+ #app>.sidebar .nav a[data-section]{border:1px solid transparent;min-height:25px;padding:3px 5px}
+ #app>.sidebar .nav a[data-section] .ribbon-symbol{width:19px;height:19px;margin:0;color:inherit}
+ #app>.sidebar .nav a[data-section].ribbon-featured{
+  display:grid;justify-items:center;align-content:start;grid-row:span 3;
+  padding:3px 8px;min-width:78px;max-width:170px;text-align:center;gap:4px;
+ }
+ #app>.sidebar .nav a[data-section].ribbon-featured .icon{width:32px;height:32px}
+ #app>.sidebar .nav a[data-section].active .ribbon-symbol{stroke:#fff}
+ html[data-theme=dark] #app>.sidebar .nav a[data-section]:not(.active) .ribbon-symbol{stroke:#8ac1fb}
+ #app>.app-main>.topbar{height:40px;min-height:40px}
+ #app>.app-main>.topbar #global-search{min-height:30px}
+}
+@media screen and (min-width:769px) and (max-width:1100px){
+ #app>.sidebar .sidebar-sections:not([hidden]){overflow-x:auto;flex-wrap:nowrap}
+ #app>.sidebar .ribbon-command-group{flex:0 0 auto;max-width:none}
+}
