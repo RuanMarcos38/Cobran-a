@@ -17,6 +17,7 @@ try {
   const formalized = { ...base, id: 'formalized', external_ref: 'QA-02', app_status: 'Acordo formalizado' };
   const second = { ...formalized, id: 'formalized-2', external_ref: 'QA-03' };
   const payments = [];
+  const creditorsSaved = [];
   await page.route('**/config', route => route.fulfill({ json: { url: 'http://127.0.0.1:8765', key: 'fixture' } }));
   await page.route('**/rest/v1/rpc/**', route => {
     if (route.request().url().endsWith('/cobranca_agreement_statement')) return route.fulfill({ json: {
@@ -29,9 +30,11 @@ try {
     const { action, payload } = route.request().postDataJSON();
     if (action === 'processes' && payload?.filters?.status === 'Acordo formalizado') return route.fulfill({ json: { rows: [formalized, second], count: 2 } });
     if (action === 'payment') payments.push(payload);
+    if (action === 'save') creditorsSaved.push(payload);
     const fixtures = {
       profile, lookups: { debtors: [debtor], creditors: [creditor] },
       processes: { rows: [open, formalized], count: 2 },
+      list: { rows: [], count: 0, total: null },
       detail: { process: formalized, agreements: [{ id: 'agreement', total_amount: 100, installments: 1, status: 'active' }], installments: [], documents: [], history: [] },
       debtor_contact_events: { debtor_contacts: { rows: [], attempts: 0, effective: 0 } },
     };
@@ -97,6 +100,21 @@ try {
     await page.getByText('Nenhum documento anexado.').waitFor();
     await page.getByRole('button', { name: 'Acordos', exact: true }).click();
     await page.screenshot({ path: 'layout-' + width + '.png' });
+    await page.goto('http://127.0.0.1:8765/?creditor=' + width + '#/Cadastro/Credores%20%2F%20Clientes');
+    await page.getByRole('button', { name: 'Incluir', exact: true }).click();
+    const editor=page.getByRole('dialog');
+    await editor.getByLabel('Nome / Razão social').fill('Credor novo');
+    await editor.getByLabel('CPF/CNPJ').fill('12345678000195');
+    await editor.getByRole('button', { name: 'Configuração de cálculo' }).click();
+    await editor.getByLabel('Juros por período do contrato (%)').fill('1.25');
+    await editor.getByRole('button', { name: 'Informações adicionais' }).click();
+    await editor.getByLabel('Observações').fill('Nota de teste');
+    await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await editor.waitFor({ state: 'hidden' });
+    assert.equal(creditorsSaved.at(-1).entity, 'creditors');
+    assert.equal(creditorsSaved.at(-1).name, 'Credor novo');
+    assert.equal(creditorsSaved.at(-1).default_interest, '1.25');
+    assert.equal(creditorsSaved.at(-1).notes, 'Nota de teste');
   }
   assert.deepEqual(errors, []);
 } finally {
