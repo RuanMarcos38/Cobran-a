@@ -921,3 +921,51 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
  .collection-ledger .table-wrap :is(td,th):is(:nth-child(4),:nth-child(5)) {text-align:right;font-variant-numeric:tabular-nums}
  .collection-ledger .table-wrap .totals {background:var(--work-bar);padding:4px 8px;border-top:1px solid var(--work-rule)}
 }
+
+/* Mantém a grade da ficha visível logo abaixo dos comandos do módulo. */
+@media screen {
+ .app-main:has(.collection-ledger) {position:relative}
+ .app-main:has(.collection-ledger)>.page-heading {
+  position:absolute;inset:1px 9px auto auto;z-index:2;padding:0;
+ }
+ .app-main:has(.collection-ledger)>.page-heading>:not(.window-toggle) {
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+ }
+ .app-main:has(.collection-ledger)>.page-heading>.window-toggle {
+  position:relative;inset:auto;width:28px;height:28px;min-height:28px;padding:5px;
+ }
+ .app-main:has(.collection-ledger)>.workspace {margin-inline:6px}
+ .collection-ledger .collection-work-tab {min-height:28px;padding-inline:10px 4px}
+ .collection-ledger .collection-command-bar {padding:3px 5px}
+ .collection-ledger .collection-command-bar>:is(button,details) {flex:1 0 auto}
+ .collection-ledger .collection-command-bar :is(button,summary) {min-height:28px;padding:3px 8px}
+ .collection-ledger .collection-command-bar>button {justify-content:center}
+ .collection-ledger .collection-command-bar>details>summary {text-align:center}
+ .collection-ledger .collection-debtor-summary {padding:5px 10px}
+ .collection-ledger .collection-debtor-summary .collection-identity-fields :is(h2,p) {min-height:25px}
+ .collection-ledger .collection-identity-fields p button {padding-block:2px;min-height:24px}
+ .collection-ledger .collection-navigation {padding-top:4px}
+ .collection-ledger .collection-navigation>button {min-height:28px;padding-block:3px}
+ #content .collection-ledger .collection-list-tools {justify-content:flex-start;gap:4px 10px;padding-block:4px}
+ .collection-ledger .collection-selection {margin-inline-start:auto}
+ .collection-ledger .collection-quick-title .field {display:flex;align-items:center;gap:5px}
+ .collection-ledger .collection-quick-title .field>span {white-space:nowrap}
+ .collection-ledger .collection-quick-title .field input {width:clamp(120px,14vw,215px)}
+ .collection-ledger .collection-quick-title :is(input,select,button),
+ .collection-ledger .collection-selection button {min-height:28px;padding-block:3px}
+}
+@media screen and (min-width:769px) {
+ body:has(.collection-ledger) #app>.sidebar .sidebar-sections:not([hidden]) {min-height:0;padding-block:4px}
+ body:has(.collection-ledger) #app>.sidebar .ribbon-command-group {gap:0}
+ body:has(.collection-ledger) #app>.sidebar .ribbon-command-links {grid-template-rows:repeat(3,minmax(20px,auto))}
+ body:has(.collection-ledger) #app>.sidebar .nav a[data-section] {min-height:20px;padding-block:1px}
+ body:has(.collection-ledger) #app>.sidebar .nav a[data-section].ribbon-featured .icon {width:25px;height:25px}
+ body:not(.sidebar-collapsed) #app>.app-main:has(.collection-ledger)>.topbar {display:none}
+}
+@media screen and (max-width:768px) {
+ .app-main:has(.collection-ledger)>.page-heading {top:54px}
+ .collection-ledger .collection-selection {margin-inline-start:0}
+}
+@media print {
+ .app-main:has(.collection-ledger)>.page-heading {display:block}
+}
