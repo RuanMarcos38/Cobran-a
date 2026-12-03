@@ -41,6 +41,18 @@ const ribbonCategories={
  'Comercial':[['Prospecção',['Prospecção','Agendamentos']],['Canais',['Atendimento','E-mail comercial','E-mail de Clientes','Clientes Inativos']]],
  'Painéis e relatórios':[['Indicadores',['Dashboard Geral','Painel gerencial','Análise Gerencial']],['Operação',['Resultado da Cobrança','Histórico do Processo']]]
 };
+
+const routeSymbols={
+ 'Cobrança':'checklist','Acordos gerados':'handshake','Agenda da cobrança':'calendar',
+ 'WhatsApp da cobrança':'messages','Central de atendimento':'mail','Carteiras de credores':'binders',
+ 'Acompanhamento do credor':'people','Distribuição automática':'distribute','Títulos Cadastrados':'binders',
+ 'Títulos Captados':'receipt','Histórico do Processo':'history','Histórico dos clientes':'history',
+ 'Credores / Clientes':'people','Devedores':'people','Minha empresa':'bank','Financeiro':'receipt',
+ 'Recebimentos':'receipt','Consulta de Recebimentos':'receipt','Honorários e Repasses':'receipt',
+ 'Contas a pagar':'receipt','Contas a receber':'receipt','Conciliação bancária':'bank',
+ 'Prospecção':'target','Funil / Kanban':'target','Atendimento':'messages','Agendamentos':'calendar',
+ 'E-mail comercial':'mail','E-mail de Clientes':'mail','Integração bancária / Boletos':'bank'
+};
 export function ribbonGroups(group){
  const definitions=ribbonCategories[group.label]||[];
  const groups=definitions.map(([label,sections])=>({
@@ -48,5 +60,5 @@ export function ribbonGroups(group){
  }));
  const placed=new Set(groups.flatMap(entry=>entry.items));
  groups.push({label:group.label,items:group.items.filter(item=>!placed.has(item))});
- return groups.filter(entry=>entry.items.length);
+ return groups.filter(entry=>entry.items.length).map(entry=>({...entry,items:entry.items.map(item=>({...item,symbol:routeSymbols[item.section],featured:['Cobrança','Carteiras de credores','Prospecção'].includes(item.section)}))}));
 }
