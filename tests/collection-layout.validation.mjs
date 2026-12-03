@@ -43,7 +43,11 @@ try {
     assert.equal(await page.getByRole('checkbox', { name: 'Selecionar QA-02' }).isChecked(), false);
     await page.getByRole('button', { name: 'Ver acordo', exact: true }).click();
     await page.getByRole('button', { name: 'Demonstrativo do acordo agreement' }).waitFor();
-    assert.equal(await page.locator('[data-title-agreements]').getAttribute('open'), '');
+    assert.equal(await page.getByRole('button', { name: 'Acordos', exact: true }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('heading', { name: 'Acordos e parcelas · QA-02' }).waitFor();
+    await page.getByRole('button', { name: 'Documentos', exact: true }).click();
+    await page.getByText('Nenhum documento anexado.').waitFor();
+    await page.getByRole('button', { name: 'Acordos', exact: true }).click();
     await page.screenshot({ path: 'layout-' + width + '.png' });
   }
   assert.deepEqual(errors, []);
