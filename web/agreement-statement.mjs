@@ -40,11 +40,15 @@ function firstPending(rows){
  return rows.filter(row=>installmentBalance(row)>0).sort((left,right)=>
   String(left.due_date).localeCompare(String(right.due_date))||Number(left.installment_number)-Number(right.installment_number))[0];
 }
-export async function openAgreementStatement({api,modal,guard,profile,payment,titleId},id){
+export async function openAgreementStatement({api,modal,guard,profile,payment,titleId,switchTitle},id){
  const data=await api.agreementStatement(id),s=data.simulation,f=recoveredStatement(data);s.statement=f;
  const {payments,unavailable}=await recordedInstallments(api,data,id,titleId);
  const next=payment&&firstPending(payments.get(payment.titleId)||[]);
  const recorded=[...payments.values()].flat();
+ const titles=(data.quote?.items||[]).filter(item=>payments.get(item.id)?.some(row=>installmentBalance(row)>0));
+ const switcher=switchTitle&&titles.some(item=>item.id!==titleId)?`<div class="toolbar">
+  <label>Título para baixar <select data-agreement-title>${titles.map(item=>`<option value="${esc(item.id)}"${item.id===titleId?' selected':''}>${esc(item.reference)}</option>`).join('')}</select></label>
+  <button type="button" data-switch-agreement-title>Carregar parcelas do título</button></div>`:'';
  const table=rows=>'<div class="table-wrap"><table><thead><tr><th>Composição</th><th>'+esc(f?.contractUnavailable?'Saldo registrado antes do desconto geral':'Dívida contratual registrada')+'</th><th>Acordo formalizado</th><th>Desconto</th></tr></thead><tbody>'+rows.map(r=>'<tr><th>'+esc(r.label)+'</th><td>'+brl(r.before)+'</td><td>'+brl(r.after)+'</td><td>'+brl(r.discount)+'</td></tr>').join('')+'</tbody></table></div>';
  const calculation=f?`<details class="collection-disclosure"><summary>Memória de cálculo e títulos vinculados</summary>
   ${table([...f.rows,{label:'Total',before:f.before,after:f.total,discount:f.discount}])}
@@ -62,6 +66,7 @@ export async function openAgreementStatement({api,modal,guard,profile,payment,ti
   <p>${esc(data.detail.debtor.name)} · ${esc(data.detail.creditor.name)}</p>
   <p>Valor acordado: <strong>${brl(s.total)}</strong> · Entrada acordada: ${brl(s.entry)} · Valor parcelado: ${brl(s.remaining)}</p>
   ${payment?'<div class="toolbar agreement-receipt-toolbar"><button type="button" class="primary" data-open-agreement-payment>Registrar pagamento</button></div>':''}
+  ${switcher}
   ${receipt}
   <details class="collection-disclosure" open><summary>Parcelas do acordo (${s.schedule.length})</summary>
    ${unavailable?'<p role="status">Saldo consolidado indisponível enquanto houver títulos sem consulta.</p>':
@@ -98,6 +103,12 @@ export async function openAgreementStatement({api,modal,guard,profile,payment,ti
  }:null;
  const dialog=modal('Demonstrativo do acordo gravado',html,save,{inlineSubmit:true,inlineErrors:true,afterSubmit:payment?.refresh});
  dialog.classList.add('negotiation-dialog');
+ const switchButton=dialog.querySelector('[data-switch-agreement-title]');
+ if(switchButton)switchButton.onclick=()=>guard(async()=>{
+  const processId=dialog.querySelector('[data-agreement-title]').value;
+  const agreementId=payments.get(processId)?.[0]?.agreement_id;
+  if(agreementId)await switchTitle(processId,agreementId);
+ });
  if(payment){
   payment.bind(dialog);
   const openPayment=(amount,selectInstallment=false)=>{

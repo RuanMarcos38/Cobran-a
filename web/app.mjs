@@ -1,5 +1,5 @@
 import {collectionHero,loadCollectionDashboard,renderCollectionDashboard} from './collection-dashboard.mjs?v=20261203-recuperacao';
-import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-parcelas';
+import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-parcelas-v2';
 import {debtorContextMarkup,createDebtorContextLoader} from './debtor-context.mjs';
 import {installDatePickers} from './date-picker.mjs';
 import {navigationGroups,navigationLocation,routeHash,parseRoute,ribbonGroups} from './navigation.mjs';
@@ -652,7 +652,12 @@ function showTitleAgreement(record,agreementId){
    notify('Pagamento registrado no título '+record.process.external_ref+'.');
   }
  }:null;
- return openAgreementStatement({api,modal,guard,profile:state.profile,payment,titleId:record.process.id},agreementId);
+ return openAgreementStatement({api,modal,guard,profile:state.profile,payment,titleId:record.process.id,
+  switchTitle:paymentRoles.includes(state.profile.role)?async (titleId,id)=>{
+   const next=await api.rpc('detail',{id:titleId});
+   if(!next.agreements.some(agreement=>agreement.id===id))throw Error('Acordo não localizado neste título.');
+   return showTitleAgreement(next,id);
+  }:null},agreementId);
 }
 async function openTitlePayment(id){return openPayment(await api.rpc('detail',{id}));}
 async function confirmRegistryDeletion(type,rid){
