@@ -84,12 +84,12 @@ function shell(){const executive=state.module==='Relatórios'&&state.section==='
    guard(async()=>{
     await navigate('Processo','Cobrança');
     const input=$('#debtor-directory-search');
-    if(input){input.value=query;input.dispatchEvent(new Event('input'));input.focus();}
+    if(input){input.value=query;input.form.requestSubmit();input.focus();}
     const currentSearch=$('#global-search');
     if(currentSearch)currentSearch.value=query;
    });
   };
-  search.oninput=()=>{clearTimeout(shell.timer);shell.timer=setTimeout(runSearch,350);};
+  search.oninput=()=>{if(state.module==='Comercial'){clearTimeout(shell.timer);shell.timer=setTimeout(runSearch,350);}};
   $('#global-search-form').onsubmit=event=>{event.preventDefault();runSearch();};
 }
 function bindActions(){document.querySelectorAll('[data-action]').forEach(b=>{b.onclick=()=>guard(()=>action(b.dataset.action));b.title=b.textContent.trim()||({notifications:'Notificações',settings:'Configurações'}[b.dataset.action]||'Ação');});}
@@ -154,29 +154,70 @@ function renderDebtorDirectory(){
    <label class="field"><span>Devedor ou credor</span><input id="debtor-directory-search" type="search" value="${esc(state.debtorQuery)}"></label>
    <button type="submit" class="primary">${icon('search')} Buscar</button>
   </form>
-  <div id="debtor-directory-results"></div>
+  <div id="debtor-directory-results" aria-live="polite"></div>
  </section>`;
  const search=$('#debtor-directory-search');
  const results=$('#debtor-directory-results');
- const normalize=value=>String(value).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+ const normalize=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+ const links=(rows,origin)=>`<div class="table-wrap"><table><thead><tr><th>Devedor</th><th>Credor</th><th>${origin==='assigned'?'Título atribuído':'CPF/CNPJ'}</th></tr></thead><tbody>${rows.map(row=>`<tr><td><button type="button" data-open-debtor="${esc(row.id)}" data-origin="${origin}" data-assigned-process="${esc(row.processId||'')}">${esc(row.name)}${row.reference?' · Cadastro '+esc(row.reference):''}<span aria-hidden="true">›</span></button></td><td>${esc(row.creditorName||'—')}</td><td>${esc(row.external_ref||row.document||'—')}</td></tr>`).join('')}</tbody></table></div>`;
+ let assignedRows=[];
+ let refreshing=false;
  const render=()=>{
-  state.debtorQuery=search.value;
-  const query=normalize(search.value);
-  const matches=debtors.filter(row=>normalize(row.name+' '+row.creditorName).includes(query));
-  results.innerHTML=matches.length?`<div class="table-wrap"><table><thead><tr><th>Devedor</th><th>Credor</th></tr></thead><tbody>${matches.map(row=>`<tr><td><button type="button" data-open-debtor="${esc(row.id)}">${esc(row.name)}${row.reference?' · Cadastro '+esc(row.reference):''}<span aria-hidden="true">›</span></button></td><td>${esc(row.creditorName||'—')}</td></tr>`).join('')}</tbody></table></div>`:'<p>Nenhum devedor encontrado.</p>';
+  const query=normalize(state.debtorQuery);
+  if(!query){
+   results.innerHTML=assignedRows.length?`<h3>Processos atribuídos a você</h3>${links(assignedRows,'assigned')}`:'<p class="muted">Digite o nome do devedor ou credor e clique em Buscar para consultar.</p>';
+   return;
+  }
+  const matches=debtors.filter(row=>[row.name,row.creditorName,row.document].some(value=>normalize(value).includes(query)));
+  const creditors=(state.lookups.creditors||[]).filter(row=>(!state.filters.creditor_id||row.id===state.filters.creditor_id)&&[row.name,row.document].some(value=>normalize(value).includes(query)));
+  const canOpenPortfolio=visibleSections('Processo').includes('Carteiras de credores');
+  const summaries=creditors.map(row=>`<li><strong>${esc(row.name)}</strong>${row.document?' · '+esc(row.document):''}${canOpenPortfolio?` <button type="button" data-open-creditor="${esc(row.id)}">Abrir carteira</button>`:''}</li>`).join('');
+  results.innerHTML=(summaries?`<h3>Credores encontrados</h3><ul>${summaries}</ul>`:'')+
+   (matches.length?links(matches,'search'):summaries?'<p>Nenhum devedor vinculado encontrado.</p>':'<p>Nenhum devedor ou credor encontrado.</p>');
  };
+ const refreshAssigned=async()=>{
+  const userId=api.user()?.id;
+  if(!search.isConnected||state.debtorQuery||refreshing||!userId||state.profile?.role==='creditor')return;
+  refreshing=true;
+  try{
+   const result=await api.rpc('processes',{filters:{scope:'Abertos',assigned_to:userId},page:1,sort:'created_at',direction:'desc'});
+   if(!search.isConnected||state.debtorQuery)return;
+   const next=result.rows.filter(row=>row.assigned_to===userId).map(row=>({
+    id:row.debtor_id,name:row.debtor_name||debtors.find(item=>item.id===row.debtor_id)?.name||'Devedor',
+    creditor_id:row.creditor_id,creditorName:row.creditor_name||creditorNames.get(row.creditor_id)||'',
+    external_ref:row.external_ref,processId:row.id
+   }));
+   if(JSON.stringify(assignedRows)!==JSON.stringify(next)){assignedRows=next;render();}
+  }finally{refreshing=false;}
+ };
+ clearInterval(renderDebtorDirectory.assignmentTimer);
+ renderDebtorDirectory.assignmentTimer=setInterval(()=>{
+  if(!search.isConnected){clearInterval(renderDebtorDirectory.assignmentTimer);return;}
+  refreshAssigned().catch(()=>{});
+ },30000);
  bindActions();
- search.addEventListener('input',render);
- search.form.onsubmit=event=>{event.preventDefault();render();};
+ search.form.onsubmit=event=>{
+  event.preventDefault();
+  state.debtorQuery=search.value.trim();
+  render();
+  if(!state.debtorQuery)refreshAssigned().catch(()=>{});
+ };
+ search.oninput=()=>{if(!search.value&&state.debtorQuery)search.form.requestSubmit();};
  results.addEventListener('click',event=>{
+  const creditor=event.target.closest('[data-open-creditor]');
+  if(creditor){guard(()=>navigate('Processo','Carteiras de credores',{creditor_id:creditor.dataset.openCreditor}));return;}
   const button=event.target.closest('[data-open-debtor]');
-  const debtor=button&&debtors.find(row=>row.id===button.dataset.openDebtor);
+  if(!button)return;
+  const assigned=button.dataset.origin==='assigned';
+  const debtor=(assigned?assignedRows:debtors).find(row=>row.id===button.dataset.openDebtor&&(!assigned||row.processId===button.dataset.assignedProcess));
   if(!debtor)return;
   state.debtorDirectoryFilters={...state.filters};
+  state.filters={...state.filters,scope:assigned?'Abertos':'Todos',...(assigned?{assigned_to:api.user().id,process:debtor.external_ref}:{})};
   state.activeDebtor=debtor;state.page=1;state.tab=0;state.detail=null;state.selected.clear();
   guard(load);
  });
  render();
+ if(!state.debtorQuery)refreshAssigned().catch(()=>{});
 }
 function filterHtml(){const f=state.filters;const opts=kind=>[{id:'',name:'Todos'},...(state.lookups[kind]||[])];return `<form id="filters" class="filters">${field('process','Processo:','text',null,f.process)}${field('client_code','ID.Cliente:','text',null,f.client_code)}${field('group','Grupo de Emp.:','text',null,f.group)}${field('commercial','Comercial:','text',null,f.commercial)}${field('carrier','Portador:','text',null,f.carrier)}${field('assigned_to','Cobrador:','text',opts('users'),f.assigned_to)}${field('start','Dt. Cadastro:','date',null,f.start)}${field('end','Até:','date',null,f.end)}${field('min','Vl. processo de:','number',null,f.min)}${field('max','Até:','number',null,f.max)}${field('status','Situação:','text',['',...statuses],f.status)}${field('scope','Processos:','text',['Abertos','Todos','Encerrados','Suspensos'],f.scope||'Abertos')}${field('payment_start','Dt. Parc.Pgto.:','date',null,f.payment_start)}${field('payment_end','Até:','date',null,f.payment_end)}${field('overdue_min','Vencimento de:','number',null,f.overdue_min)}${field('overdue_max','Até (dias):','number',null,f.overdue_max)}${field('phone','Tel (Sem DDD):','tel',null,f.phone)}${field('return_reason','Mot. Dev.:','text',null,f.return_reason)}${field('inactive_days','Dias sem hist.:','number',null,f.inactive_days)}<button type="button" data-action="toggle-filters" aria-expanded="false">Filtros avançados</button></form>`;}
 const agreementRoles=['admin','master','supervisor','collector','finance'];
