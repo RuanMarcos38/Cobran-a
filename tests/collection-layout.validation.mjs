@@ -57,6 +57,15 @@ try {
       await modules.waitFor({ state: 'hidden' });
       await page.getByRole('button', { name: 'Abrir faixa de módulos' }).click();
       await modules.waitFor();
+      const shortcut=modules.getByRole('link', { name: 'Acordos gerados', exact: true });
+      assert.equal(await shortcut.evaluate(link=>getComputedStyle(link).color), 'rgb(25, 58, 82)');
+      const selected=modules.getByRole('link', { name: 'Cobranças e acordos', exact: true });
+      const shortcutBox=await shortcut.boundingBox(), selectedBox=await selected.boundingBox();
+      assert.equal(shortcutBox.y, selectedBox.y);
+      assert.ok(shortcutBox.x>selectedBox.x);
+      await page.getByRole('button', {name:'Usar tema escuro'}).click();
+      assert.equal(await shortcut.evaluate(link=>getComputedStyle(link).color), 'rgb(220, 234, 243)');
+      await page.getByRole('button', {name:'Usar tema claro'}).click();
     } else {
       await page.getByRole('button', { name: 'Abrir menu lateral' }).click();
       await modules.waitFor();
