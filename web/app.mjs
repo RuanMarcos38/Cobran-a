@@ -297,60 +297,44 @@ function plainTable(rows){if(!rows.length)return '<p class="muted">Nenhum regist
 function renderAgreementRegister(rows,status){
  const creditorById=new Map((state.lookups.creditors||[]).map(row=>[row.id,row.name]));
  const debtorById=new Map((state.lookups.debtors||[]).map(row=>[row.id,row.name]));
- const credits=[{id:'',name:'Todos'},...(state.lookups.creditors||[])];
- const groups=new Map();
- for(const row of rows){
-  const key=JSON.stringify([row.debtor_id||row.id,row.creditor_id]);
-  if(!groups.has(key))groups.set(key,{
-   debtor:row.debtor_name||debtorById.get(row.debtor_id)||'Devedor não identificado',
-   creditor:row.creditor_name||creditorById.get(row.creditor_id)||'Credor não identificado',
-   titles:[]
-  });
-  groups.get(key).titles.push(row);
- }
- const results=[...groups.values()].map(group=>`<details class="collection-disclosure collection-agreement-panel"${rows.length===1?' open':''}>
-  <summary><strong>${esc(group.debtor)}</strong> · ${esc(group.creditor)} · ${group.titles.length} título(s)</summary>
-  <div class="table-wrap"><table><thead><tr><th>Título</th><th>Ações</th></tr></thead><tbody>
-   ${group.titles.map(row=>`<tr><td>${esc(row.external_ref||'—')}</td><td><div class="collection-controls">
-    ${button('registered-agreement:'+row.id,'Ver acordo','file')}
-   </div></td></tr>`).join('')}
-  </tbody></table></div>
- </details>`).join('');
- $('#content').innerHTML=`<section class="panel collection-directory agreement-workbench">
-  <aside class="agreement-shortcuts" aria-label="Atalhos de cobrança">
-   <h2>Ações de cobrança</h2><label class="workbench-search"><span>Buscar ação</span><input id="agreement-action-search" type="search" placeholder="Buscar ação"></label><div class="agreement-action-grid">
-   ${[['Processo','Cobrança','Cobranças e acordos','file'],['Processo','Agenda da cobrança','Agenda de cobrança','calendar'],['Processo','WhatsApp da cobrança','WhatsApp','messages'],['Atendimento','Central de atendimento','E-mail de atendimento','mail']].filter(([module,section])=>visibleSections(module).includes(section)).map(([module,section,label,symbol])=>`<a href="${routeHash(module,section)}">${ribbonIcon({symbol})}<span>${esc(label)}</span></a>`).join('')}
-   </div><p id="agreement-action-empty" hidden>Nenhuma ação encontrada.</p>
-  </aside>
-  <div class="agreement-flow">
-  <h2>Acompanhamento de acordos</h2>
-  <section class="agreement-step" aria-labelledby="agreement-filter-heading">
-  <h3 id="agreement-filter-heading">Filtrar títulos</h3>
-  <form id="agreement-register-filters" class="report-tools">
-   ${field('debtor','Devedor','search',null,state.filters.debtor)}
-   ${field('creditor_id','Credor','text',credits,state.filters.creditor_id)}
-   ${field('process','Referência do título','search',null,state.filters.process)}
-   ${field('status','Situação','text',['Acordo formalizado','Acordo descumprido'],status)}
-   <button class="primary" type="submit">Buscar</button>
+ const creditors=[{id:'',name:'Todos'},...(state.lookups.creditors||[])];
+ const amount=value=>value==null?'—':brl(value);
+ const balance=rows.reduce((total,row)=>total+(Number(row.current_amount)||0),0);
+ const results=rows.map(row=>`<tr>
+  <td>${esc(row.external_ref||'—')}</td>
+  <td>${esc(row.debtor_name||debtorById.get(row.debtor_id)||'—')}</td>
+  <td>${esc(row.creditor_name||creditorById.get(row.creditor_id)||'—')}</td>
+  <td>${esc(row.due_date?row.due_date.slice(0,10).split('-').reverse().join('/'):'—')}</td>
+  <td class="debt-value">${amount(row.original_amount)}</td>
+  <td class="debt-value">${amount(row.current_amount)}</td>
+  <td>${esc(row.app_status||status)}</td>
+  <td>${button('registered-agreement:'+row.id,'Ver acordo','file')}</td>
+ </tr>`).join('');
+ $('#content').innerHTML=`<section class="panel debt-register" aria-label="Consulta de débitos">
+  <form id="agreement-register-filters" class="debt-query">
+   <div class="debt-toolbar"><button type="submit" class="primary">${icon('search')} Buscar débitos</button><button type="button" id="clear-agreement-query">Limpar filtros</button></div>
+   <fieldset class="debt-fields">
+    <legend>Critérios de busca</legend>
+    ${field('debtor','Devedor','search',null,state.filters.debtor)}
+    ${field('creditor_id','Credor','text',creditors,state.filters.creditor_id)}
+    ${field('process','Referência do título','search',null,state.filters.process)}
+    ${field('status','Situação','text',['Acordo formalizado','Acordo descumprido'],status)}
+   </fieldset>
   </form>
-  </section>
-  <section class="agreement-step" aria-labelledby="agreement-results-heading">
-  <h3 id="agreement-results-heading">Títulos vinculados a acordos</h3>
-  ${results||'<p>Nenhum título encontrado para esses filtros.</p>'}
-  <div class="totals"><span>${state.count} título(s)</span><div class="pager">${button('prev','Anterior','folder')}<span>Página ${state.page} de ${Math.max(1,Math.ceil(state.count/25))}</span>${button('next','Próxima','folder')}</div></div>
-  </section>
-  </div>
+  <div class="debt-summary" aria-live="polite"><span><strong>${state.count}</strong> título(s) encontrado(s)</span><span>Saldo nesta página <strong>${brl(balance)}</strong></span></div>
+  <div class="table-wrap"><table aria-label="Débitos vinculados a acordos"><thead><tr><th>Título</th><th>Devedor</th><th>Credor</th><th>Vencimento</th><th class="debt-value">Valor original</th><th class="debt-value">Saldo atual</th><th>Situação</th><th>Ação</th></tr></thead>
+  <tbody>${results||'<tr><td colspan="8">Nenhum débito encontrado para esses filtros.</td></tr>'}</tbody></table></div>
+  <div class="debt-toolbar debt-pagination"><span>Página ${state.page} de ${Math.max(1,Math.ceil(state.count/25))}</span>${button('prev','Anterior','folder')}${button('next','Próxima','folder')}</div>
  </section>`;
- const actionSearch=$('#agreement-action-search');
- const shortcuts=[...document.querySelectorAll('.agreement-action-grid a')];
- actionSearch.oninput=()=>{
-  const query=actionSearch.value.trim().toLocaleLowerCase('pt-BR');
-  for(const shortcut of shortcuts)shortcut.hidden=!shortcut.textContent.toLocaleLowerCase('pt-BR').includes(query);
-  $('#agreement-action-empty').hidden=shortcuts.some(shortcut=>!shortcut.hidden);
- };
- $('#agreement-register-filters').onsubmit=event=>{
+ const form=$('#agreement-register-filters');
+ form.onsubmit=event=>{
   event.preventDefault();
-  state.filters=Object.fromEntries(new FormData(event.currentTarget));
+  state.filters=Object.fromEntries(new FormData(form));
+  state.page=1;
+  guard(load);
+ };
+ $('#clear-agreement-query').onclick=()=>{
+  state.filters={};
   state.page=1;
   guard(load);
  };
