@@ -1018,3 +1018,17 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
  }
  #app>.sidebar .ribbon-group-label{line-height:1.25}
 }
+
+@media screen {
+ #content :is(.assigned-inbox,.agreement-debtor-group)>summary {
+  padding:9px 12px;
+  cursor:pointer;
+  background:var(--work-row);
+  border-bottom:1px solid var(--work-rule);
+ }
+ #content .agreement-debtor-group>summary>* {margin-inline-end:12px}
+ #content .agreement-debtor-group>summary>strong:last-child {white-space:nowrap}
+ #content .agreement-debtor-group table {min-width:650px}
+ .agreement-row-actions {display:flex;gap:5px;flex-wrap:wrap}
+ .agreement-empty {padding-inline:12px}
+}

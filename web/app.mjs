@@ -165,7 +165,8 @@ function renderDebtorDirectory(){
  const render=()=>{
   const query=normalize(state.debtorQuery);
   if(!query){
-   results.innerHTML=assignedRows.length?`<h3>Processos atribuídos a você</h3>${links(assignedRows,'assigned')}`:'<p class="muted">Digite o nome do devedor ou credor e clique em Buscar para consultar.</p>';
+   const expanded=results.querySelector('.assigned-inbox')?.open;
+   results.innerHTML=assignedRows.length?`<details class="assigned-inbox"${expanded?' open':''}><summary>Processos atribuídos a você · ${assignedRows.length} nesta lista</summary>${links(assignedRows,'assigned')}</details>`:'<p class="muted">Digite o nome do devedor ou credor e clique em Buscar para consultar.</p>';
    return;
   }
   const matches=debtors.filter(row=>[row.name,row.creditorName,row.document].some(value=>normalize(value).includes(query)));
@@ -358,16 +359,30 @@ function renderAgreementRegister(rows,status){
  const creditors=[{id:'',name:'Todos'},...(state.lookups.creditors||[])];
  const amount=value=>value==null?'—':brl(value);
  const balance=rows.reduce((total,row)=>total+(Number(row.current_amount)||0),0);
- const results=rows.map(row=>`<tr>
-  <td>${esc(row.external_ref||'—')}</td>
-  <td>${esc(row.debtor_name||debtorById.get(row.debtor_id)||'—')}</td>
-  <td>${esc(row.creditor_name||creditorById.get(row.creditor_id)||'—')}</td>
-  <td>${esc(row.due_date?row.due_date.slice(0,10).split('-').reverse().join('/'):'—')}</td>
-  <td class="debt-value">${amount(row.original_amount)}</td>
-  <td class="debt-value">${amount(row.current_amount)}</td>
-  <td>${esc(row.app_status||status)}</td>
-  <td>${button('registered-agreement:'+row.id,'Ver acordo','file')}</td>
- </tr>`).join('');
+ const openGroups=new Set([...document.querySelectorAll('.agreement-debtor-group[open]')].map(group=>group.dataset.agreementGroup));
+ const groups=new Map();
+ for(const row of rows){
+  const key=JSON.stringify([row.debtor_id||row.id,row.creditor_id]);
+  if(!groups.has(key))groups.set(key,{
+   debtor:row.debtor_name||debtorById.get(row.debtor_id)||'Devedor',
+   creditor:row.creditor_name||creditorById.get(row.creditor_id)||'Credor',
+   titles:[]
+  });
+  groups.get(key).titles.push(row);
+ }
+ const canPay=paymentRoles.includes(state.profile.role)&&status==='Acordo formalizado';
+ const results=[...groups].map(([key,group])=>`<details class="agreement-debtor-group" data-agreement-group="${esc(key)}"${openGroups.has(key)?' open':''}>
+  <summary><strong>${esc(group.debtor)}</strong><span>${esc(group.creditor)}</span><span>${group.titles.length} título(s) nesta página</span><strong>${brl(group.titles.reduce((sum,row)=>sum+(Number(row.current_amount)||0),0))}</strong></summary>
+  <div class="table-wrap"><table aria-label="Títulos vinculados ao acordo"><thead><tr><th>Título</th><th>Vencimento</th><th class="debt-value">Valor original</th><th class="debt-value">Saldo atual</th><th>Situação</th><th>Ações</th></tr></thead>
+  <tbody>${group.titles.map(row=>`<tr>
+   <td>${esc(row.external_ref||'—')}</td>
+   <td>${esc(row.due_date?row.due_date.slice(0,10).split('-').reverse().join('/'):'—')}</td>
+   <td class="debt-value">${amount(row.original_amount)}</td>
+   <td class="debt-value">${amount(row.current_amount)}</td>
+   <td>${esc(row.app_status||status)}</td>
+   <td><div class="agreement-row-actions">${button('registered-agreement:'+row.id,'Ver acordo','file')}${canPay&&Number(row.current_amount)>0?button('registered-payment:'+row.id,'Registrar pagamento','money'):''}</div></td>
+  </tr>`).join('')}</tbody></table></div>
+ </details>`).join('');
  $('#content').innerHTML=`<section class="panel debt-register" aria-label="Consulta de débitos">
   <form id="agreement-register-filters" class="debt-query">
    <div class="debt-toolbar"><button type="submit" class="primary">${icon('search')} Buscar débitos</button><button type="button" id="clear-agreement-query">Limpar filtros</button></div>
@@ -380,8 +395,7 @@ function renderAgreementRegister(rows,status){
    </fieldset>
   </form>
   <div class="debt-summary" aria-live="polite"><span><strong>${state.count}</strong> título(s) encontrado(s)</span><span>Saldo nesta página <strong>${brl(balance)}</strong></span></div>
-  <div class="table-wrap"><table aria-label="Débitos vinculados a acordos"><thead><tr><th>Título</th><th>Devedor</th><th>Credor</th><th>Vencimento</th><th class="debt-value">Valor original</th><th class="debt-value">Saldo atual</th><th>Situação</th><th>Ação</th></tr></thead>
-  <tbody>${results||'<tr><td colspan="8">Nenhum débito encontrado para esses filtros.</td></tr>'}</tbody></table></div>
+  ${results||'<p class="agreement-empty">Nenhum débito encontrado para esses filtros.</p>'}
   <div class="debt-toolbar debt-pagination"><span>Página ${state.page} de ${Math.max(1,Math.ceil(state.count/25))}</span>${button('prev','Anterior','folder')}${button('next','Próxima','folder')}</div>
  </section>`;
  const form=$('#agreement-register-filters');
@@ -596,6 +610,19 @@ async function action(id){if(id==='debtor-creditor-portfolio'&&state.activeDebto
  if(['negotiate','simulate'].includes(id)||id.startsWith('negotiate:')||id.startsWith('simulate:')){const mode=id.startsWith('simulate')?'simulation':'agreement';let target=id.includes(':')?id.slice(id.indexOf(':')+1):null;if(!target){if(state.selected.size===1)target=[...state.selected][0];else if(state.selected.size>1)return openJointNegotiation({api,modal,notify,guard,profile:state.profile,mode,openPayment:openTitlePayment,refresh:async ident=>{state.detail=await api.rpc('detail',{id:ident});state.selected.clear();state.tab=2;}},[...state.selected]);else if(state.tab!==0&&state.detail)target=state.detail.process.id;else throw Error('Selecione um título na lista ou clique em Simular na linha desejada.');}return openNegotiation({api,modal,notify,guard,profile:state.profile,mode,openPayment:openTitlePayment,refresh:async ident=>{state.detail=await api.rpc('detail',{id:ident});state.tab=2;}},target);}
 
  if(id==='open-agreement-register')return navigate('Processo','Acordos gerados');
+ if(id.startsWith('registered-payment:')){
+  if(!paymentRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
+  const record=await api.rpc('detail',{id:id.slice('registered-payment:'.length)});
+  if(!record.agreements.some(agreement=>agreement.status==='active')||!(Number(record.process.current_amount)>0)){
+   notify('Este título não tem acordo ativo com saldo para baixa.');
+   return;
+  }
+  const dialog=modal('Registrar pagamento do acordo',titlePaymentFields(record),async values=>{
+   await saveTitlePayment(record,values);
+   notify('Pagamento registrado no título '+record.process.external_ref+'.');
+  });
+  return bindTitlePaymentDate(dialog,record.process);
+ }
  if(id.startsWith('registered-agreement:'))return openRegisteredAgreement(id.slice('registered-agreement:'.length));
  if(id.startsWith('view-title-agreement:')){
   if(!agreementRoles.includes(state.profile.role))throw Error('Acesso não autorizado.');
