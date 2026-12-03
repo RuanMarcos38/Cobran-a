@@ -8,3 +8,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build --tag cobran-a-validation .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright-core install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory web &
+          for attempt in {1..10}; do
+            curl --silent --fail http://127.0.0.1:8765/ >/dev/null && break
+            sleep 1
+          done
+          node tests/collection-layout.validation.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cobranca-layout
+          path: layout-*.png
