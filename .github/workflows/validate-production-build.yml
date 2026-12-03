@@ -14,12 +14,13 @@ jobs:
       - run: npm ci
       - run: google-chrome --version
       - run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory web &
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory web >/tmp/cobranca-validation-http.log 2>&1 &
+          trap 'kill $!' EXIT
           for attempt in {1..10}; do
             curl --silent --fail http://127.0.0.1:8765/ >/dev/null && break
             sleep 1
           done
-          node tests/collection-layout.validation.mjs
+          timeout 45s node tests/collection-layout.validation.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: cobranca-layout
