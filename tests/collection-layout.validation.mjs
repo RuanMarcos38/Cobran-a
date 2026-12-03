@@ -104,6 +104,10 @@ try {
     await page.getByRole('button', { name: 'Cancelar' }).click();
     await page.goto('http://127.0.0.1:8765/?title=' + width + '#/Processo/Cobran%C3%A7a');
     const search = page.getByRole('searchbox', { name: 'Buscar devedor ou credor' });
+    await page.getByRole('searchbox', { name: 'Pesquisa global', exact: true }).fill('inexistente');
+    await page.getByRole('button', {name:'Pesquisar',exact:true}).click();
+    await page.getByText('Nenhum devedor encontrado.').waitFor();
+    assert.equal(await search.inputValue(),'inexistente');
     await search.fill('inexistente');
     await page.getByText('Nenhum devedor encontrado.').waitFor();
     await search.fill('Credor de teste');
