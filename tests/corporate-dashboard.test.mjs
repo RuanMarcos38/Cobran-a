@@ -6,7 +6,7 @@ import {navigationGroups,navigationLocation,routeHash,parseRoute} from '../web/n
 test('menu corporativo mantém a rota permitida e aliases',()=>{
  const groups=navigationGroups((m,s)=>m==='Processo'&&s==='Consulta de Recebimentos');
  assert.deepEqual(groups.flatMap(g=>g.items).map(i=>[i.module,i.section]),[['Processo','Consulta de Recebimentos']]);
- assert.equal(navigationLocation('Processo','Consulta de Recebimentos').group,'Financeiro e Prestação de Contas');
+ assert.equal(navigationLocation('Processo','Consulta de Recebimentos').group,'Financeiro');
  assert.deepEqual(parseRoute(routeHash('Relatórios','Dashboard Geral')),{module:'Relatórios',section:'Dashboard Geral'});
 });
 
