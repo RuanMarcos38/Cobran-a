@@ -17,7 +17,12 @@ try {
   const formalized = { ...base, id: 'formalized', external_ref: 'QA-02', app_status: 'Acordo formalizado' };
   await page.route('**/config', route => route.fulfill({ json: { url: 'http://127.0.0.1:8765', key: 'fixture' } }));
   await page.route('**/rest/v1/rpc/**', route => {
-    const action = route.request().postDataJSON()?.action;
+    if (route.request().url().endsWith('/cobranca_agreement_statement')) return route.fulfill({ json: {
+      components_missing: true, quote: {}, status: 'active',
+      detail: { creditor, debtor }, simulation: { reference: 'AC-QA', total: 100, schedule: [] },
+    } });
+    const { action, payload } = route.request().postDataJSON();
+    if (action === 'processes' && payload?.filters?.status === 'Acordo formalizado') return route.fulfill({ json: { rows: [formalized], count: 1 } });
     const fixtures = {
       profile, lookups: { debtors: [debtor], creditors: [creditor] },
       processes: { rows: [open, formalized], count: 2 },
@@ -33,6 +38,12 @@ try {
       console.error((await page.locator('body').innerText()).slice(0, 1500));
       throw error;
     });
+    await page.getByRole('button', { name: 'Acordos gerados', exact: true }).click();
+    await page.getByRole('heading', { name: 'Títulos vinculados a acordos' }).waitFor();
+    await page.getByRole('button', { name: 'Ver acordo', exact: true }).click();
+    await page.getByRole('heading', { name: 'Demonstrativo do acordo gravado' }).waitFor();
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await page.goto('http://127.0.0.1:8765/?title=' + width + '#/Processo/Cobran%C3%A7a');
     const search = page.getByRole('searchbox', { name: 'Buscar devedor ou credor' });
     await search.fill('inexistente');
     await page.getByText('Nenhum devedor encontrado.').waitFor();
