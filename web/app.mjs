@@ -1,5 +1,5 @@
 import {collectionHero,loadCollectionDashboard,renderCollectionDashboard} from './collection-dashboard.mjs?v=20261203-recuperacao';
-import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-baixa-validacao';
+import {openAgreementStatement} from './agreement-statement.mjs?v=20261203-parcelas';
 import {debtorContextMarkup,createDebtorContextLoader} from './debtor-context.mjs';
 import {installDatePickers} from './date-picker.mjs';
 import {navigationGroups,navigationLocation,routeHash,parseRoute,ribbonGroups} from './navigation.mjs';
@@ -578,6 +578,7 @@ function modal(title,fields,onSubmit,options={}){document.querySelector('dialog'
    }
    d.close();
    if(options.reload!==false)await load();
+   if(options.afterSubmit)await options.afterSubmit();
   }finally{b.disabled=false;}
  });};d.showModal();return d;}
 function input(name,label,type='text',value='',required=true){return `<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?`min="0" step="${['grace_days','installments'].includes(name)?'1':'0.01'}" ${['fee_percent','default_interest','default_fine','interest_percent','fine_percent','discount_percent','discount_limit'].includes(name)?'max="100"':''}`:''}></label>`;}
@@ -641,6 +642,8 @@ function showTitleAgreement(record,agreementId){
   && record.agreements.some(agreement=>agreement.id===agreementId&&agreement.status==='active');
  const payment=payable?{
   title:record.process.external_ref,
+  titleId:record.process.id,
+  refresh:async()=>showTitleAgreement(await api.rpc('detail',{id:record.process.id}),agreementId),
   balance:record.process.current_amount,
   fields:titlePaymentFields(record,{inline:true,agreement:true}),
   bind:dialog=>bindTitlePaymentDate(dialog,record.process),
@@ -649,7 +652,7 @@ function showTitleAgreement(record,agreementId){
    notify('Pagamento registrado no título '+record.process.external_ref+'.');
   }
  }:null;
- return openAgreementStatement({api,modal,guard,profile:state.profile,payment},agreementId);
+ return openAgreementStatement({api,modal,guard,profile:state.profile,payment,titleId:record.process.id},agreementId);
 }
 async function openTitlePayment(id){return openPayment(await api.rpc('detail',{id}));}
 async function confirmRegistryDeletion(type,rid){
