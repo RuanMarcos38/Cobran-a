@@ -36,7 +36,7 @@ export async function openAgreementStatement({api,modal,guard,profile,payment},i
   ${calculation}
   ${f&&canExportProposal(profile)?'<div class="toolbar"><button type="button" data-recorded-pdf>Baixar PDF</button><button type="button" data-recorded-xlsx>Baixar Excel</button></div>':''}
  </section>`;
- const dialog=modal('Demonstrativo do acordo gravado',html,payment?.save,{inlineSubmit:true});
+ const dialog=modal('Demonstrativo do acordo gravado',html,payment?.save,{inlineSubmit:true,inlineErrors:true});
  dialog.classList.add('negotiation-dialog');
  if(payment){
   payment.bind(dialog);
