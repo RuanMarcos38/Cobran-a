@@ -1,6 +1,6 @@
 import {renderCommercialBoard} from './commercial-board.mjs?v=20261204-whatsapp-interno';
 import {renderProspection,stopProspectRefresh} from './prospection.mjs';
-import {renderAttendance} from './attendance.mjs?v=20261204-responda-sim';
+import {renderAttendance} from './attendance.mjs?v=20261204-sync-conversa';
 import {renderScheduleConnection,localDateTime,schedulePayload,scheduleAutoRefresh,stopScheduleRefresh} from './scheduling.mjs';
 import {brl} from './money.mjs';
 const stages=['Prospecção','Contato','Proposta','Negociação','Ganho','Perdido'];

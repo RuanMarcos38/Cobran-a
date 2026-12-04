@@ -90,7 +90,15 @@ export async function handleAttendance(operation,body,rpc,env=process.env){
  }
  if(operation==='attend_mail_mutation'){try{return await handleMailMutation(body,account,cfg,rpc,imapClient);}catch(e){throw publicError(e.message);}}
  if(operation==='attend_sync'){
-  const messages=account.channel==='email'?await readInbox(cfg):evolutionMessages(await evolution(cfg,'/chat/findMessages/'+encodeURIComponent(cfg.instance),{where:{},page:1,offset:100}));
+  let where={};
+  if(account.channel==='whatsapp'&&body.thread_id){
+   const detail=await rpc('attend','thread_messages',{thread_id:body.thread_id});
+   if(detail.thread.account_id!==account.id)throw publicError('Conversa não pertence a esta conta.');
+   const address=String(detail.thread.address||'');
+   if(!/^[1-9]\d{11,14}$/.test(address))throw publicError('Número inválido para sincronização.');
+   where={key:{remoteJid:address+'@s.whatsapp.net'}};
+  }
+  const messages=account.channel==='email'?await readInbox(cfg):evolutionMessages(await evolution(cfg,'/chat/findMessages/'+encodeURIComponent(cfg.instance),{where,page:1,offset:100}));
   for(let i=0;i<messages.length;i+=5)await rpc('attend',account.channel==='email'?'mail_sync':'sync',{account_id:account.id,messages:messages.slice(i,i+5)});
   return {synced:messages.length};
  }
