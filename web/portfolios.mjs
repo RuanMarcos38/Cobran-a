@@ -2,7 +2,7 @@ import {openBordero} from './borderos.mjs';
 import {brl} from './money.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
-export async function renderPortfolios({api,guard,navigate,creditorId},target){
+export async function renderPortfolios({api,guard,navigate,icon,creditorId},target){
  const [lookups,profile]=await Promise.all([api.rpc('lookups'),api.rpc('profile')]);
  const canImport=['admin','master','supervisor'].includes(profile.role);
  const creditors=lookups.creditors||[];
@@ -14,7 +14,6 @@ export async function renderPortfolios({api,guard,navigate,creditorId},target){
  target.innerHTML=`<section class="panel debt-register portfolio-register" aria-label="Carteiras de credores">
   <form class="debt-query" data-wallet-search>
    <div class="debt-toolbar">
-    <button type="submit" class="primary" data-wallet-query>Buscar títulos</button>
     <button type="button" data-wallet-clear>Limpar busca</button>
     <button type="button" data-portfolio-refresh>Atualizar carteira</button>
     <button type="button" data-open-wallet>Consultar processos</button>
@@ -26,6 +25,7 @@ export async function renderPortfolios({api,guard,navigate,creditorId},target){
     </select></label>
     <label class="field"><span>Devedor</span><input type="search" name="debtor" placeholder="Nome do devedor"></label>
     <label class="field"><span>Referência do título</span><input type="search" name="reference"></label>
+    <div class="field" style="align-self:end"><button type="submit" class="primary" data-wallet-query>${icon('search')} Buscar títulos</button></div>
    </fieldset>
   </form>
   <div data-portfolio aria-live="polite"></div>
