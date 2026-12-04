@@ -1,4 +1,4 @@
-import {renderCommercialBoard} from './commercial-board.mjs';
+import {renderCommercialBoard} from './commercial-board.mjs?v=20261204-whatsapp-funil';
 import {renderProspection,stopProspectRefresh} from './prospection.mjs';
 import {renderAttendance} from './attendance.mjs';
 import {renderScheduleConnection,localDateTime,schedulePayload,scheduleAutoRefresh,stopScheduleRefresh} from './scheduling.mjs';
