@@ -58,7 +58,7 @@ for(const [index,a] of fixtures.entries())for(const b of fixtures.filter(company
  ok((await rpc('export',{entity:'processes'})).every(x=>x.tenant_id===a.tenant),'Exports scoped');
  ok(!(JSON.stringify(await rpc('lookups'))).includes(b.creditor),'Lookups do not disclose other company');
  for(const report of ['Painel gerencial','Financeiro','Títulos Cadastrados','Títulos Captados','Processos do Cliente — Totais','Histórico do Processo','E-mail de Clientes','Análise Gerencial','Recebimentos','Honorários e Repasses']){
-  const data=JSON.stringify(await rpc('report',{report}));ok(!data.includes('privado '+(1-index)),'Reports do not disclose other company');
+  const data=JSON.stringify(await rpc('report',{report}));ok(!data.includes('privado '+fixtures.indexOf(b)),'Reports do not disclose other company');
  }
  await denied(()=>rpc('detail',{id:b.debt}));await denied(()=>rpc('quote',{id:b.debt}));await denied(()=>negotiate('quote',{ids:[a.debt,b.debt]}));
  await denied(()=>rpc('download',{id:b.document}));await denied(()=>rpc('status',{id:b.debt,status:'Em cobrança',reason:'Tentativa cruzada'}));
@@ -73,6 +73,10 @@ for(const [index,a] of fixtures.entries())for(const b of fixtures.filter(company
  await denied(()=>attend('thread_messages',{thread_id:b.thread}));await denied(()=>attend('message_claim',{thread_id:b.thread,message_id:b.message}));
  await denied(()=>attend('sync',{account_id:b.wa,messages:[]}));
  await denied(()=>rpc('ops_connections',{operation:'save',name:'Ataque',creditor_id:b.creditor}));
+}
+for(const [index,a] of fixtures.entries()){
+ const b=fixtures[(index+1)%fixtures.length];
+ await as(a.id);
  const imported=await call('cobranca_bordero',[a.connection.token,JSON.stringify({tenant_id:b.tenant,creditor_id:b.creditor,external_id:'BOR-ISOLATION',items:[{external_ref:'IMPORT-ISOLATION',original_amount:'10',due_date:'2026-10-01',debtor_name:'Importado',debtor_document:'99999999000199'}]})]);ok(imported.count===1,'Integration accepted only within token owner');
  ok((await rpc('processes')).rows.every(x=>x.tenant_id===a.tenant),'Integration ignores forged tenant');
 }
