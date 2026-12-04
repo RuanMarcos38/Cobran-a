@@ -48,7 +48,7 @@ await db.query("update public.cobranca_creditors set metadata=metadata||jsonb_bu
 assert.equal((await db.query('select count(*) n from cobranca_private.motor_events')).rows[0].n,beforeEvents);
 await as(admin);const privateFree=await motor('quote',{id});assert.equal(JSON.stringify(privateFree).includes('LOCAL_SECRET_NEVER_LOG'),false);
 // Confirmed receipts are taken from the existing ledger, not subtracted a second time by the new UI/service.
-await db.exec('reset role');await db.query("insert into public.cobranca_receipts(tenant_id,debt_id,reference,amount,fee_amount,paid_date,actor,reason) values($1,$2,'MOTOR-R',100,0,current_date,$3,'Local regression')",[tenant,id,admin]);
+await db.exec('reset role');await db.query("insert into public.cobranca_receipts(tenant_id,debt_id,reference,amount,fee_amount,paid_date,actor,reason) values($1,$2,'MOTOR-R',100,0,(now() at time zone 'America/Sao_Paulo')::date,$3,'Local regression')",[tenant,id,admin]);
 await as(admin);const withReceipt=await motor('quote',{id});assert.equal(Number(withReceipt.received),100);assert.notEqual(withReceipt.calculation_id,changed.calculation_id);
 await db.exec('reset role');const official=(await db.query('select cobranca_private.financial_quote(d) q from public.cobranca_debts d where id=$1',[id])).rows[0].q;
 assert.equal(Number(withReceipt.quote.total),Number(official.total));
