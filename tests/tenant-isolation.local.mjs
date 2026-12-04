@@ -20,7 +20,8 @@ const attend=(action,payload={})=>call('cobranca_attendance',[action,JSON.string
 const negotiate=(action,payload={})=>call('cobranca_negotiate',[action,JSON.stringify(payload)]);
 const improve=(action,payload={})=>call('cobranca_improvements',[action,JSON.stringify(payload)]);
 const members=(action,payload={})=>call('cobranca_membership',[action,JSON.stringify(payload)]);
-const users=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222'];
+const fixtureId=(group,index)=>`00000000-0000-4000-800${group}-${String(index+1).padStart(12,'0')}`;
+const users=Array.from({length:4},(_,index)=>fixtureId(1,index));
 const fixtures=[];let checks=0;
 const ok=(value,message)=>{assert.ok(value,message);checks++;};
 const denied=async fn=>{await assert.rejects(fn);checks++;};
@@ -28,7 +29,7 @@ for(const [index,id] of users.entries()){
  await db.exec(`reset role;insert into auth.users(id,email,email_confirmed_at) values('${id}','isolation-${index}@example.invalid',now());`);await as(id);
  await members('create_company',{name:'Empresa isolada '+index,tenant_id:'00000000-0000-0000-0000-000000000000'});
  const profile=await rpc('profile');ok(profile.tenant_id!=='00000000-0000-0000-0000-000000000000','Server creates a new tenant and ignores supplied tenant');
- const collector=index?'44444444-4444-4444-8444-444444444444':'33333333-3333-4333-8333-333333333333';
+ const collector=fixtureId(2,index);
  await db.exec(`reset role;insert into auth.users(id,email,email_confirmed_at) values('${collector}','collector-${index}@example.invalid',now());insert into public.cobranca_profiles(id,tenant_id,name,role,discount_limit) values('${collector}','${profile.tenant_id}','Negociador','collector',10);`);await as(id);
  ok((await attend('accounts')).accounts.length===0,'New company does not inherit attendance accounts');
  const creditor=(await rpc('save',{entity:'creditors',name:'Credor privado '+index,document:'12345678000190',fee_percent:'0',tenant_id:'00000000-0000-0000-0000-000000000000'})).id;
@@ -36,10 +37,10 @@ for(const [index,id] of users.entries()){
  const debt=(await rpc('new_process',{creditor_id:creditor,debtor_id:debtor,assigned_to:id,external_ref:'MESMA-REFERENCIA',original_amount:'100',due_date:'2026-01-01',interest_percent:'0',fine_percent:'0'})).id;
  const opportunity=await rpc('crm_save',{name:'Prospecto privado '+index,stage:'Contato',amount:'500',owner_id:id});
  const finance=await rpc('fin_save',{kind:'receivable',reference:'MESMA-REF',party:'Empresa '+index,amount:'100',due_date:'2027-01-01',creditor_id:creditor});
- const wa=index?'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb':'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const wa=fixtureId(3,index);
  await attend('account_save',{id:wa,name:'WhatsApp privado '+index,sector:'collections',channel:'whatsapp',address:'554799999000'+index,members:[],cipher:'encrypted-test-placeholder-only'});
  const thread=await attend('thread_open',{account_id:wa,address:'5547999991111',name:'Contato privado '+index});
- const message=await attend('message_prepare',{thread_id:thread.id,nonce:index?'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb':'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',content:'Histórico privado '+index,note:true});
+ const message=await attend('message_prepare',{thread_id:thread.id,nonce:fixtureId(4,index),content:'Histórico privado '+index,note:true});
  await rpc('document',{id:debt,name:'privado.pdf',mime:'application/pdf',content:btoa('%PDF-fixture')});
  const detail=await rpc('detail',{id:debt});
  await call('cobranca_email',['config_save',JSON.stringify({cipher:'test-only-private-mailbox-'+index})]);
@@ -47,9 +48,9 @@ for(const [index,id] of users.entries()){
  const connection=await rpc('ops_connections',{operation:'save',name:'ERP privado',creditor_id:creditor});
  fixtures.push({id,tenant:profile.tenant_id,creditor,debtor,debt,opportunity:opportunity.id,finance:finance.id,wa,thread:thread.id,message:message.id,document:detail.documents[0].id,connection});
 }
-ok(fixtures[0].tenant!==fixtures[1].tenant,'Separate companies have different tenants');
-for(const [index,a] of fixtures.entries()){
- const b=fixtures[1-index];await as(a.id);
+ok(new Set(fixtures.map(company=>company.tenant)).size===fixtures.length,'Separate companies have different tenants');
+for(const [index,a] of fixtures.entries())for(const b of fixtures.filter(company=>company!==a)){
+ await as(a.id);
  ok((await call('cobranca_email',['config',JSON.stringify({})])).cipher==='test-only-private-mailbox-'+index,'Mailbox secret remains tenant scoped');
  ok((await improve('channel_get')).cipher==='test-only-private-whatsapp-'+index,'WhatsApp secret remains tenant scoped');
  for(const entity of ['creditors','debtors']){const list=await rpc('list',{entity,tenant_id:b.tenant});ok(list.count===1,'Only own records listed');await denied(()=>rpc('get',{entity,id:b[entity==='creditors'?'creditor':'debtor']}));}
@@ -99,4 +100,4 @@ await db.exec(await readFile(new URL('../database/rollback/034-tenant-isolation-
 ok((await db.query('select count(*) n from public.cobranca_debts')).rows[0].n===before,'Rollback preserves business data');
 await db.exec(await readFile(new URL('../database/034-tenant-isolation-integrity.sql',import.meta.url),'utf8'));
 console.log('PASS recuperação: reversão e reaplicação da migração sem alterar os títulos de teste');
-console.log('PASS isolamento multempresa: '+checks+' verificações; duas empresas, mesmos documentos/referências, cadastros, títulos, relatórios, arquivos, equipes, CRM, financeiro, atendimento, tokens, propriedade imutável, vínculos e bloqueio de acesso direto.');await db.close();
+console.log('PASS isolamento multempresa: '+checks+' verificações; quatro empresas, mesmos documentos/referências, cadastros, títulos, relatórios, arquivos, equipes, CRM, financeiro, atendimento, tokens, propriedade imutável, vínculos e bloqueio de acesso direto.');await db.close();
