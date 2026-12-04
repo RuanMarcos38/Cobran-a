@@ -2,7 +2,7 @@ import {takeCommercialMailFocus} from './commercial-mail-focus.mjs';
 import {createMailSelection} from './mail-selection.mjs';
 import {validateContactPhone} from './whatsapp-phone.mjs';
 import {watchWhatsappConnection} from './whatsapp-pairing.mjs';
-import {installWhatsappWorkspace,updateWhatsappIdentity,whatsappWelcome,decorateWhatsappConversation,whatsappAttachmentReady,chatPreview} from './whatsapp-workspace.mjs';
+import {installWhatsappWorkspace,updateWhatsappIdentity,whatsappWelcome,decorateWhatsappConversation,whatsappAttachmentReady,chatPreview} from './whatsapp-workspace.mjs?v=20261204-identidade-whatsapp';
 import {mailFolders} from './mail-folders.mjs';
 import {collectionScript} from './collection-scripts.mjs';
 import {renderChat} from './chat.mjs';
