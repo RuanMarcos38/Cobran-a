@@ -123,5 +123,17 @@ export async function renderAttendance(ctx,target){
  const mobileNew=document.createElement('button');mobileNew.className='mail-mobile-new';mobileNew.textContent='＋ Novo e-mail';mobileNew.onclick=()=>root.querySelector('[data-new]').click();compact.after(mobileNew);
  await chooseMode(mode);accountCopy.innerHTML=select.innerHTML;accountCopy.value=select.value;if(mailHint?.email){root.querySelector('[data-search]').value=mailHint.email;mailOffset=0;await refresh();const found=messages.find(m=>m.folder==='sent'&&m.thread.address?.toLowerCase()===mailHint.email.toLowerCase()&&(!mailHint.provider_id||m.provider_id===mailHint.provider_id||m.mail_state?.message_id===mailHint.provider_id));if(found)await open(found.thread,found.id);}folders.querySelector('[data-mail-info]').textContent=account?.address||'Nenhuma caixa postal autorizada';folders.querySelector('[data-mail-info]').title=folders.querySelector('[data-mail-info]').textContent;accountCopy.title=folders.querySelector('[data-mail-info]').textContent;
 
-}else {installWhatsappWorkspace(root);await chooseMode(mode);}timer=setInterval(()=>{if(disposed||document.visibilityState!=='visible'||busy||syncing||!account)return;syncing=true;const id=account.id;api.server('attend_sync',{account_id:id}).then(async r=>{if(disposed||account?.id!==id)return;setStatus(r.synced+' mensagens verificadas · '+new Date().toLocaleTimeString('pt-BR'));await refresh();if(thread&&(mode!=='email'||pane.querySelector('form')?.hidden)&&!pane.querySelector('textarea')?.value&&!attachment)await open(thread);}).catch(()=>{if(!disposed)setStatus('Não foi possível atualizar as mensagens. Use Sincronizar para conferir.');}).finally(()=>{syncing=false;});},30000);
+}else {installWhatsappWorkspace(root);await chooseMode(mode);
+ if(ctx.whatsappContact&&root.isConnected)await guard(async()=>{
+  if(!account){notify('Configure uma conta de WhatsApp comercial para abrir a conversa.');return;}
+  const address=validateContactPhone(ctx.whatsappContact.address);
+  const accountId=account.id;
+  const existing=threads.find(t=>String(t.address??'').replace(/\D/g,'')===address);
+  const contact=existing||await api.attendance('thread_open',{account_id:accountId,address,name:ctx.whatsappContact.name});
+  if(!root.isConnected||account?.id!==accountId)return;
+  if(!existing)threads=[contact,...threads.filter(t=>t.id!==contact.id)];
+  await open(contact);
+  drawList();
+ });
+ }timer=setInterval(()=>{if(disposed||document.visibilityState!=='visible'||busy||syncing||!account)return;syncing=true;const id=account.id;api.server('attend_sync',{account_id:id}).then(async r=>{if(disposed||account?.id!==id)return;setStatus(r.synced+' mensagens verificadas · '+new Date().toLocaleTimeString('pt-BR'));await refresh();if(thread&&(mode!=='email'||pane.querySelector('form')?.hidden)&&!pane.querySelector('textarea')?.value&&!attachment)await open(thread);}).catch(()=>{if(!disposed)setStatus('Não foi possível atualizar as mensagens. Use Sincronizar para conferir.');}).finally(()=>{syncing=false;});},30000);
 }

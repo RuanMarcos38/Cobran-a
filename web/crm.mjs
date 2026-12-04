@@ -1,6 +1,6 @@
-import {renderCommercialBoard} from './commercial-board.mjs?v=20261204-whatsapp-funil';
+import {renderCommercialBoard} from './commercial-board.mjs?v=20261204-whatsapp-interno';
 import {renderProspection,stopProspectRefresh} from './prospection.mjs';
-import {renderAttendance} from './attendance.mjs';
+import {renderAttendance} from './attendance.mjs?v=20261204-whatsapp-interno';
 import {renderScheduleConnection,localDateTime,schedulePayload,scheduleAutoRefresh,stopScheduleRefresh} from './scheduling.mjs';
 import {brl} from './money.mjs';
 const stages=['Prospecção','Contato','Proposta','Negociação','Ganho','Perdido'];
@@ -8,7 +8,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const field=(name,label,value='',type='text',required=true)=>`<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='number'?'min="0" step="0.01"':''}></label>`;
 const choose=(name,label,options,value)=>`<label>${esc(label)}<select name="${name}">${options.map(o=>{const id=typeof o==='string'?o:o.id,label=typeof o==='string'?o:o.name;return `<option value="${esc(id)}" ${String(id)===String(value)?'selected':''}>${esc(label)}</option>`;}).join('')}</select></label>`;
 const table=(rows,cols)=>`<div class=table-wrap><table><thead><tr>${cols.map(([k,l])=>`<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(([k])=>`<td>${esc(['amount','base_amount'].includes(k)?brl(r[k]):r[k])}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}">Nenhum registro encontrado.</td></tr>`}</tbody></table></div>`;
-export async function renderSector(section,{api,modal,guard,notify,navigate},target){
+export async function renderSector(section,{api,modal,guard,notify,navigate,whatsappContact},target){
  stopScheduleRefresh();
  stopProspectRefresh();
  if(section==='Prospecção'){
@@ -24,7 +24,7 @@ export async function renderSector(section,{api,modal,guard,notify,navigate},tar
  const on=(id,fn)=>target.querySelector(`[data-sector="${id}"]`)?.addEventListener('click',()=>guard(fn));
  const showOpportunity=(o,users)=>modal(o.id?'Editar oportunidade':'Nova oportunidade',field('name','Empresa / oportunidade',o.name)+field('document','Documento',o.document,'text',false)+field('email','E-mail',o.email,'email',false)+field('phone','Telefone',o.phone,'tel',false)+choose('stage','Etapa do funil',stages,o.stage||stages[0])+field('amount','Valor da proposta',o.amount||'0','number')+field('contract_ref','Contrato',o.contract_ref,'text',false)+choose('owner_id','Responsável comercial',users,o.owner_id)+field('source','Origem',o.source,'text',false)+field('notes','Observações',o.notes,'text',false),data=>api.rpc('crm_save',{...data,id:o.id,version:o.version}));
  if(section==='E-mail comercial')return renderAttendance({api,modal,guard,notify,channel:'email',sector:'commercial'},target);
- if(section==='Atendimento')return renderAttendance({api,modal,guard,notify,channel:'whatsapp',sector:'commercial'},target);
+ if(section==='Atendimento')return renderAttendance({api,modal,guard,notify,channel:'whatsapp',sector:'commercial',whatsappContact},target);
  if(['Prospecção','Funil / Kanban'].includes(section)){
   const d=await api.rpc('crm_list',{}),rows=d.rows;
   target.innerHTML=`<div class=toolbar>${btn('new','Nova oportunidade')}${btn('refresh','Atualizar')}<form class="report-tools" id="crm-search-form" role="search"><label>Pesquisar <input id=crm-search type=search aria-label="Pesquisar oportunidades"></label><button type="submit" class="primary">Buscar</button></form></div><div class=panel><div class=metrics>${[['Oportunidades',rows.length],['Em negociação',rows.filter(x=>x.stage==='Negociação').length],['Vendas ganhas',brl(rows.filter(x=>x.stage==='Ganho').reduce((s,x)=>s+Number(x.amount),0))]].map(([l,v])=>`<div class=metric><span>${l}</span><strong>${v}</strong></div>`).join('')}</div><div class=kanban>${stages.map(stage=>`<section class=kanban-column><h3>${stage}<span>${rows.filter(r=>r.stage===stage).length}</span></h3>${rows.filter(r=>r.stage===stage).map(o=>`<article class=opportunity data-opportunity="${o.id}"><strong>${esc(o.name)}</strong><p>${brl(o.amount)}</p><small>${esc(o.phone||o.email||'Sem contato cadastrado')}</small><div>${btn('edit:'+o.id,'Editar')}${btn('attend:'+o.id,'Atender')}</div><label>Etapa<select aria-label="Etapa de ${esc(o.name)}" data-move="${o.id}">${stages.map(s=>`<option ${s===o.stage?'selected':''}>${s}</option>`).join('')}</select></label></article>`).join('')||'<p class=muted>Sem oportunidades.</p>'}</section>`).join('')}</div></div>`;
