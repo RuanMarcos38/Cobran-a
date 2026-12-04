@@ -1261,3 +1261,16 @@ dialog.creditor-editor{width:min(900px,calc(100vw - 24px))}
   #content .executive-dashboard .executive-metrics {grid-template-columns:repeat(5,minmax(0,1fr)) !important}
  }
 }
+
+@media screen {
+ #content .portfolio-register .debt-fields {grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+ #content .portfolio-register table {min-width:710px;font-size:12px}
+ #content .portfolio-register td button {
+  max-width:100%;padding:3px 6px;min-height:27px;
+  background:transparent;border-color:transparent;color:var(--ink);
+  white-space:normal;text-align:left;
+ }
+ #content .portfolio-register td button:hover {background:var(--work-hover);border-color:var(--line)}
+ #content .portfolio-register td:nth-child(3) {white-space:nowrap}
+ .portfolio-register .portfolio-feedback {margin:0;padding:12px;color:var(--subtle)}
+}

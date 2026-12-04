@@ -11,7 +11,7 @@ import {installPasswordControls} from './passwords.mjs';
 import {installWindowControls} from './window-controls.mjs';
 import {configureEmail,openEmail,emailHistory} from './email.mjs';
 import {renderPricing,pricingSections} from './pricing.mjs';
-import {renderPortfolios} from './portfolios.mjs';
+import {renderPortfolios} from './portfolios.mjs?v=20261204-grade';
 import {openBordero} from './borderos.mjs';
 import {openDocumentImport} from './document-import.mjs';
 import {applyTheme} from './theme.mjs';

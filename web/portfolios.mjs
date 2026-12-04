@@ -5,60 +5,80 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&
 export async function renderPortfolios({api,guard,navigate,creditorId},target){
  const [lookups,profile]=await Promise.all([api.rpc('lookups'),api.rpc('profile')]);
  const canImport=['admin','master','supervisor'].includes(profile.role);
+ const creditors=lookups.creditors||[];
  const debtors=new Map((lookups.debtors||[]).map(row=>[row.id,row.name]));
+ const amount=value=>value==null?'—':brl(value);
  let sequence=0;
  let page=1;
  let reference='';
- target.innerHTML=`<section class="panel collection-directory">
-  <header class="collection-directory-header"><h2>Carteiras de credores</h2><button type="button" data-portfolio-refresh>Atualizar carteira</button></header>
-  <label class="field collection-directory-search">Carteira do credor
-   <select aria-label="Carteira do credor"><option value="">Selecione um credor</option>${lookups.creditors.map(row=>`<option value="${esc(row.id)}">${esc(row.name)}</option>`).join('')}</select>
-  </label>
-  <div data-portfolio></div>
+ target.innerHTML=`<section class="panel debt-register portfolio-register" aria-label="Carteiras de credores">
+  <form class="debt-query" data-wallet-search>
+   <div class="debt-toolbar">
+    <button type="submit" class="primary" data-wallet-query>Buscar títulos</button>
+    <button type="button" data-portfolio-refresh>Atualizar carteira</button>
+    <button type="button" data-open-wallet>Consultar processos</button>
+    ${canImport?'<button type="button" data-import-bordero>Importar borderô CSV</button>':''}
+   </div>
+   <fieldset class="debt-fields"><legend>Critérios de busca</legend>
+    <label class="field"><span>Carteira do credor</span><select name="creditor_id">
+     <option value="">Selecione um credor</option>${creditors.map(row=>`<option value="${esc(row.id)}">${esc(row.name)}</option>`).join('')}
+    </select></label>
+    <label class="field"><span>Referência do título</span><input type="search" name="reference"></label>
+   </fieldset>
+  </form>
+  <div data-portfolio aria-live="polite"></div>
  </section>`;
- const select=target.querySelector('select');
+ const form=target.querySelector('[data-wallet-search]');
+ const select=form.elements.creditor_id;
  const pane=target.querySelector('[data-portfolio]');
+ const openWallet=(creditor,debtorId)=>navigate('Processo','Cobrança',{creditor_id:creditor,scope:'Todos',...(debtorId?{open_debtor_id:debtorId}:{})});
  const refresh=async()=>{
   const id=select.value;
   const current=++sequence;
-  const creditor=lookups.creditors.find(row=>row.id===id);
-  if(!creditor){pane.removeAttribute('aria-busy');pane.innerHTML='<p>Selecione um credor para consultar a carteira.</p>';return;}
+  for(const button of form.querySelectorAll('button'))button.disabled=!id;
+  form.elements.reference.disabled=!id;
+  if(!id){
+   pane.removeAttribute('aria-busy');
+   pane.innerHTML='<p class="portfolio-feedback">Selecione um credor para consultar a carteira.</p>';
+   return;
+  }
   pane.setAttribute('aria-busy','true');
-  try {
+  pane.innerHTML='<p class="portfolio-feedback">Consultando carteira…</p>';
+  try{
    const data=await api.rpc('processes',{filters:{creditor_id:id,scope:'Todos',process:reference},page,sort:'created_at',direction:'desc'});
    if(current!==sequence||!pane.isConnected)return;
    const pages=Math.max(1,Math.ceil(data.count/25));
    if(page>pages){page=pages;return refresh();}
    const rows=data.rows.map((row,index)=>`<tr><td>${esc(row.external_ref||'—')}</td>
     <td>${row.debtor_id?`<button type="button" data-title-debtor="${index}">${esc(row.debtor_name||debtors.get(row.debtor_id)||'Abrir ficha')}</button>`:'—'}</td>
-    <td>${esc(row.app_status||'—')}</td><td>${brl(row.current_amount)}</td></tr>`).join('');
-   pane.innerHTML=`<h3>${esc(creditor.name)}</h3>
-    <form class="report-tools" data-wallet-search><label>Referência do título <input type="search" name="reference" value="${esc(reference)}"></label><button type="submit" class="primary">Buscar</button></form>
-    <p>${data.count} título(s) · Saldo da consulta <strong>${brl(data.total)}</strong></p>
-    <div class="collection-controls"><button type="button" data-open-wallet>Consultar processos desta carteira</button>${canImport?' <button type="button" data-import-bordero>Importar borderô CSV</button>':''}</div>
-    ${rows?`<div class="table-wrap"><table><thead><tr><th>Título</th><th>Devedor</th><th>Situação</th><th>Saldo atual</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p>Nenhum título encontrado.</p>'}
-    <div class="pager"><button type="button" data-wallet-page="-1" ${page<=1?'disabled':''}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" data-wallet-page="1" ${page>=pages?'disabled':''}>Próxima</button></div>`;
-   const openWallet=debtorId=>navigate('Processo','Cobrança',{creditor_id:id,scope:'Todos',...(debtorId?{open_debtor_id:debtorId}:{})});
-   pane.querySelector('[data-open-wallet]').onclick=()=>guard(()=>openWallet());
-   pane.querySelectorAll('[data-title-debtor]').forEach(button=>{button.onclick=()=>guard(()=>openWallet(data.rows[Number(button.dataset.titleDebtor)].debtor_id));});
-   pane.querySelectorAll('[data-wallet-page]').forEach(button=>{button.onclick=()=>{page+=Number(button.dataset.walletPage);guard(refresh);};});
-   pane.querySelector('[data-wallet-search]').onsubmit=event=>{
-    event.preventDefault();
-    reference=new FormData(event.currentTarget).get('reference').trim();
-    page=1;
-    guard(refresh);
-   };
-   if(canImport)pane.querySelector('[data-import-bordero]').onclick=()=>guard(()=>openBordero({api,guard,creditor_id:id,onImported:refresh}));
-  } catch(error){
+    <td>${row.due_date?esc(String(row.due_date).slice(0,10).split('-').reverse().join('/')):'—'}</td>
+    <td class="debt-value">${amount(row.original_amount)}</td><td class="debt-value">${amount(row.current_amount)}</td><td>${esc(row.app_status||'—')}</td></tr>`).join('');
+   pane.innerHTML=`<div class="debt-summary"><span><strong>${esc(data.count)}</strong> título(s)</span><span>Saldo da consulta <strong>${amount(data.total)}</strong></span></div>
+    <div class="table-wrap"><table aria-label="Títulos da carteira"><thead><tr><th>Título</th><th>Devedor</th><th>Vencimento</th><th class="debt-value">Valor original</th><th class="debt-value">Saldo atual</th><th>Situação</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="6">Nenhum título encontrado.</td></tr>'}</tbody></table></div>
+    <div class="debt-toolbar debt-pagination"><span>Página ${page} de ${pages}</span>
+     <button type="button" data-wallet-page="-1" ${page<=1?'disabled':''}>Anterior</button>
+     <button type="button" data-wallet-page="1" ${page>=pages?'disabled':''}>Próxima</button>
+    </div>`;
+   pane.querySelectorAll('[data-title-debtor]').forEach(button=>{
+    button.onclick=()=>guard(()=>openWallet(id,data.rows[Number(button.dataset.titleDebtor)].debtor_id));
+   });
+   pane.querySelectorAll('[data-wallet-page]').forEach(button=>{
+    button.onclick=()=>{page+=Number(button.dataset.walletPage);guard(refresh);};
+   });
+  }catch(error){
    if(current!==sequence||!pane.isConnected)return;
-   pane.innerHTML='<p>Não foi possível consultar a carteira. Use Atualizar carteira para tentar novamente.</p>';
+   pane.innerHTML='<p class="portfolio-feedback" role="alert">Não foi possível consultar a carteira. Clique em Atualizar carteira para tentar novamente.</p>';
    throw error;
-  } finally {
+  }finally{
    if(current===sequence)pane.removeAttribute('aria-busy');
   }
  };
- select.onchange=()=>{page=1;reference='';pane.textContent='Carregando carteira…';guard(refresh);};
- target.querySelector('[data-portfolio-refresh]').onclick=()=>guard(refresh);
- if(creditorId&&lookups.creditors.some(row=>row.id===creditorId))select.value=creditorId;
+ select.onchange=()=>{page=1;reference='';form.elements.reference.value='';guard(refresh);};
+ form.onsubmit=event=>{event.preventDefault();reference=form.elements.reference.value.trim();page=1;guard(refresh);};
+ form.querySelector('[data-portfolio-refresh]').onclick=()=>guard(refresh);
+ form.querySelector('[data-open-wallet]').onclick=()=>guard(()=>openWallet(select.value));
+ if(canImport)form.querySelector('[data-import-bordero]').onclick=()=>guard(()=>openBordero({api,guard,creditor_id:select.value,onImported:refresh}));
+ if(creditorId&&creditors.some(row=>row.id===creditorId))select.value=creditorId;
  await refresh();
 }
