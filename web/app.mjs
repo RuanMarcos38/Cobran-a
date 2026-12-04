@@ -529,6 +529,15 @@ async function previewCreditorDashboard(){
  const render=()=>{section.querySelector('[data-creditor-preview]').innerHTML=creditorDashboardMarkup(data,{history:history.checked,receipts:receipts.checked,preview:true});};
  history.onchange=receipts.onchange=render;render();
 }
+function historicalElisatexFee(receipt,dueDate){
+ const due=String(dueDate||'').slice(0,10),paid=String(receipt.paid_date||'').slice(0,10);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(due)||!/^\d{4}-\d{2}-\d{2}$/.test(paid))return null;
+ const days=(Date.parse(paid+'T00:00:00Z')-Date.parse(due+'T00:00:00Z'))/86400000;
+ if(!Number.isInteger(days)||days<1)return null;
+ const rate=days<=60?8:days<=180?9:days<=365?10:12;
+ const fee=Math.round(Math.round(Number(receipt.amount)*100)*rate/100);
+ return {days,rate,fee};
+}
 async function renderReceiptAccounting(data,filters){
  const sources=new Map();
  const ids=[...new Set(data.rows.map(row=>row.debt_id).filter(Boolean))];
@@ -538,12 +547,15 @@ async function renderReceiptAccounting(data,filters){
   records.forEach((result,index)=>{if(result.status==='fulfilled')sources.set(batch[index],result.value);});
  }
  const creditorNames=new Map((state.lookups.creditors||[]).map(row=>[row.id,row.name]));
+ const elisatexIds=new Set((state.lookups.creditors||[]).filter(row=>String(row.document||'').replace(/\D/g,'')==='29037742000173'||String(row.name||'').trim().toUpperCase()==='ELISATEX MALHAS LTDA').map(row=>row.id));
  const rows=data.rows.map(receipt=>{
   const record=sources.get(receipt.debt_id);
   const creditorId=receipt.creditor_id||record?.process?.creditor_id||record?.creditor?.id;
   const note=String(receipt.reason||'');
   const destination=/^\[Recebido no credor\]|pagamento direto no credor/i.test(note)?'Credor':/^\[Recebido na R&R\]/i.test(note)?'R&R':'';
-  return {...receipt,creditorId,creditor:record?.creditor?.name||creditorNames.get(creditorId)||'Não identificado',title:record?.process?.external_ref||'—',destination};
+  const elisatex=elisatexIds.has(creditorId)||String(record?.creditor?.document||'').replace(/\D/g,'')==='29037742000173';
+  const recalculated=elisatex&&!receipt.reversed?historicalElisatexFee(receipt,record?.process?.due_date):null;
+  return {...receipt,creditorId,creditor:record?.creditor?.name||creditorNames.get(creditorId)||'Não identificado',title:record?.process?.external_ref||'—',destination,elisatex,recalculated};
  });
  const selected=rows.filter(row=>!filters.creditor_id||row.creditorId===filters.creditor_id);
  const confirmed=selected.filter(row=>!row.reversed);
@@ -564,10 +576,10 @@ async function renderReceiptAccounting(data,filters){
   </form>
   <div class="metrics">${[['Total recebido',gross],['Honorários R&R registrados',fees],['Honorários sobre pagamentos direto ao credor',creditorFee],['Líquido das baixas recebidas pela R&R',remittances]].map(([label,value])=>`<div class="metric"><span>${label}</span><strong>${brl(value/100)}</strong></div>`).join('')}</div>
   ${unmapped?'<p role="status">Há recebimentos cujo credor não pôde ser identificado. Atualize a consulta antes de exportar.</p>':''}
-  <p>O relatório usa os honorários gravados na baixa. Baixas com destino não informado ficam fora dos totais por destino.</p>
-  <div class="table-wrap"><table aria-label="Recebimentos"><thead><tr><th>Data</th><th>Credor</th><th>Título</th><th>Referência</th><th>Recebido por</th><th>Valor</th><th>Honorários</th><th>Situação</th><th>Ação</th></tr></thead>
-  <tbody>${selected.map(row=>`<tr><td>${esc(row.paid_date)}</td><td>${esc(row.creditor)}</td><td>${esc(row.title)}</td><td>${esc(row.reference)}</td><td>${esc(row.destination||'Não informado')}</td><td>${brl(row.amount)}</td><td>${brl(row.fee_amount)}</td><td>${row.reversed?'Estornado':'Confirmado'}</td><td>${row.reversed?'':button('receipt-reverse:'+row.debt_id+':'+row.id,'Estornar','refresh')}</td></tr>`).join('')||'<tr><td colspan="9">Nenhum recebimento no período.</td></tr>'}</tbody></table></div></section>`,
-  exportRows:confirmed.map(row=>({'Data':row.paid_date,'Credor':row.creditor,'Título':row.title,'Referência':row.reference,'Recebido por':row.destination||'Não informado','Valor recebido':brl(row.amount),'Honorários R&R':brl(row.fee_amount),'Líquido nominal':brl((cent(row.amount)-cent(row.fee_amount))/100)}))
+  <p>A apuração escalonada da Elisatex considera o atraso entre o vencimento original e o recebimento. A comissão apurada é exibida separadamente dos honorários gravados.</p>
+  <div class="table-wrap"><table aria-label="Recebimentos"><thead><tr><th>Data</th><th>Credor</th><th>Título</th><th>Referência</th><th>Recebido por</th><th>Valor</th><th>Honorários gravados</th><th>Comissão apurada</th><th>Diferença</th><th>Situação</th><th>Ação</th></tr></thead>
+  <tbody>${selected.map(row=>`<tr><td>${esc(row.paid_date)}</td><td>${esc(row.creditor)}</td><td>${esc(row.title)}</td><td>${esc(row.reference)}</td><td>${esc(row.destination||'Não informado')}</td><td>${brl(row.amount)}</td><td>${brl(row.fee_amount)}</td><td>${row.recalculated?brl(row.recalculated.fee/100)+' · '+row.recalculated.rate+'%':row.elisatex&&!row.reversed?'Pendente de apuração':'—'}</td><td>${row.recalculated?brl((row.recalculated.fee-cent(row.fee_amount))/100):'—'}</td><td>${row.reversed?'Estornado':'Confirmado'}</td><td>${row.reversed?'':button('receipt-reverse:'+row.debt_id+':'+row.id,'Estornar','refresh')}</td></tr>`).join('')||'<tr><td colspan="11">Nenhum recebimento no período.</td></tr>'}</tbody></table></div></section>`,
+  exportRows:confirmed.map(row=>({'Data':row.paid_date,'Credor':row.creditor,'Título':row.title,'Referência':row.reference,'Recebido por':row.destination||'Não informado','Valor recebido':brl(row.amount),'Honorários R&R gravados':brl(row.fee_amount),'Dias de atraso':row.recalculated?.days??'','Taxa escalonada':row.recalculated?row.recalculated.rate+'%':'','Comissão R&R apurada':row.recalculated?brl(row.recalculated.fee/100):'','Diferença da comissão':row.recalculated?brl((row.recalculated.fee-cent(row.fee_amount))/100):'','Líquido nominal':brl((cent(row.amount)-cent(row.fee_amount))/100)}))
  };
 }
 function bindReceiptAccounting(report){
