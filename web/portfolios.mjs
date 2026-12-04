@@ -10,11 +10,12 @@ export async function renderPortfolios({api,guard,navigate,creditorId},target){
  const amount=value=>value==null?'—':brl(value);
  let sequence=0;
  let page=1;
- let reference='';
+ let search=null;
  target.innerHTML=`<section class="panel debt-register portfolio-register" aria-label="Carteiras de credores">
   <form class="debt-query" data-wallet-search>
    <div class="debt-toolbar">
     <button type="submit" class="primary" data-wallet-query>Buscar títulos</button>
+    <button type="button" data-wallet-clear>Limpar busca</button>
     <button type="button" data-portfolio-refresh>Atualizar carteira</button>
     <button type="button" data-open-wallet>Consultar processos</button>
     ${canImport?'<button type="button" data-import-bordero>Importar borderô CSV</button>':''}
@@ -23,6 +24,7 @@ export async function renderPortfolios({api,guard,navigate,creditorId},target){
     <label class="field"><span>Carteira do credor</span><select name="creditor_id">
      <option value="">Selecione um credor</option>${creditors.map(row=>`<option value="${esc(row.id)}">${esc(row.name)}</option>`).join('')}
     </select></label>
+    <label class="field"><span>Devedor</span><input type="search" name="debtor" placeholder="Nome do devedor"></label>
     <label class="field"><span>Referência do título</span><input type="search" name="reference"></label>
    </fieldset>
   </form>
@@ -30,22 +32,27 @@ export async function renderPortfolios({api,guard,navigate,creditorId},target){
  </section>`;
  const form=target.querySelector('[data-wallet-search]');
  const select=form.elements.creditor_id;
+ const clear=form.querySelector('[data-wallet-clear]');
+ const reload=form.querySelector('[data-portfolio-refresh]');
  const pane=target.querySelector('[data-portfolio]');
  const openWallet=(creditor,debtorId)=>navigate('Processo','Cobrança',{creditor_id:creditor,scope:'Todos',...(debtorId?{open_debtor_id:debtorId}:{})});
  const refresh=async()=>{
   const id=select.value;
   const current=++sequence;
   for(const button of form.querySelectorAll('button'))button.disabled=!id;
+  clear.disabled=!id;
+  reload.disabled=!search;
   form.elements.reference.disabled=!id;
-  if(!id){
+  form.elements.debtor.disabled=!id;
+  if(!id||!search){
    pane.removeAttribute('aria-busy');
-   pane.innerHTML='<p class="portfolio-feedback">Selecione um credor para consultar a carteira.</p>';
+   pane.innerHTML=`<p class="portfolio-feedback">${id?'Informe o nome do devedor ou a referência do título e clique em Buscar títulos.':'Selecione um credor para pesquisar na carteira.'}</p>`;
    return;
   }
   pane.setAttribute('aria-busy','true');
   pane.innerHTML='<p class="portfolio-feedback">Consultando carteira…</p>';
   try{
-   const data=await api.rpc('processes',{filters:{creditor_id:id,scope:'Todos',process:reference},page,sort:'created_at',direction:'desc'});
+   const data=await api.rpc('processes',{filters:{creditor_id:id,scope:'Todos',...search},page,sort:'created_at',direction:'desc'});
    if(current!==sequence||!pane.isConnected)return;
    const pages=Math.max(1,Math.ceil(data.count/25));
    if(page>pages){page=pages;return refresh();}
@@ -74,9 +81,28 @@ export async function renderPortfolios({api,guard,navigate,creditorId},target){
    if(current===sequence)pane.removeAttribute('aria-busy');
   }
  };
- select.onchange=()=>{page=1;reference='';form.elements.reference.value='';guard(refresh);};
- form.onsubmit=event=>{event.preventDefault();reference=form.elements.reference.value.trim();page=1;guard(refresh);};
- form.querySelector('[data-portfolio-refresh]').onclick=()=>guard(refresh);
+ const resetSearch=()=>{
+  page=1;
+  search=null;
+  guard(refresh);
+ };
+ select.onchange=resetSearch;
+ clear.onclick=()=>{
+  form.elements.reference.value='';
+  form.elements.debtor.value='';
+  resetSearch();
+ };
+ for(const field of [form.elements.debtor,form.elements.reference])field.oninput=resetSearch;
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const debtor=form.elements.debtor.value.trim();
+  const process=form.elements.reference.value.trim();
+  if(!debtor&&!process){resetSearch();form.elements.debtor.focus();return;}
+  search={debtor,process};
+  page=1;
+  guard(refresh);
+ };
+ reload.onclick=()=>guard(refresh);
  form.querySelector('[data-open-wallet]').onclick=()=>guard(()=>openWallet(select.value));
  if(canImport)form.querySelector('[data-import-bordero]').onclick=()=>guard(()=>openBordero({api,guard,creditor_id:select.value,onImported:refresh}));
  if(creditorId&&creditors.some(row=>row.id===creditorId))select.value=creditorId;
